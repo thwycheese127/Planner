@@ -124,7 +124,7 @@ function HomeTab({goals,tasks,setTasks,timer,setTimer}){
     <header className="lg:col-span-3 rounded-[36px] p-8 sm:p-12 relative overflow-hidden" style={{background:'linear-gradient(115deg,#FFD9DE,#FFB3AB 60%,#FFDFA0)'}}>
       <Flower2 className="absolute -right-6 -bottom-8 opacity-60 text-white" size={220} strokeWidth={.8}/>
       <h1 className="serif text-5xl sm:text-7xl relative">My 2027</h1>
-      <p className="serif italic text-lg mt-2 relative">Mỗi ngày chăm một chút, cả năm nở hoa.</p>
+      <p className="serif italic text-lg mt-2 relative">Chạm đến những điều mình từng mơ</p>
       <p className="text-sm mt-4 relative">{new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></header>
     <section className="card text-center"><h2 className="serif text-2xl mb-4">Mục tiêu năm</h2>
       <Ring pct={all.length?Math.round(done/all.length*100):0} sub={`${done}/${all.length} mục tiêu`}/>
