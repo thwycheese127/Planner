@@ -278,8 +278,8 @@ function VisionTab({goals,setGoals}){
     <div className="grid lg:grid-cols-5 gap-5 items-start">
       <div className="lg:col-span-2 grid gap-5">
         <header className="rounded-[32px] p-8 min-h-[14rem] flex flex-col justify-end" style={{background:'linear-gradient(160deg,#FFDFA0,#FFB3AB 55%,#FFD9DE)'}}>
-          <h1 className="serif text-5xl">Vision Board</h1><p className="serif italic mt-2">Những điều mình muốn thấy trong năm nay.</p></header>
-        <section className="card"><h2 className="serif text-2xl">Gửi mình,</h2>
+          <h1 className="serif text-5xl">Vision Board</h1><p className="serif italic mt-2">Những điều mình mong cầu trong năm nay</p></header>
+        <section className="card"><h2 className="serif text-2xl">Gửi Thuỳ Chi yêu</h2>
           <textarea aria-label="Thư gửi bản thân" rows="5" className="w-full mt-2 bg-white rounded-2xl p-3 border border-[#ffd3d0]" placeholder="Điều gì mình muốn nhớ khi nhìn lại năm nay?" value={letter} onChange={e=>setLetter(e.target.value)}/></section></div>
       <div className="lg:col-span-3"><Board/></div></div>
     <section className="card flex flex-wrap items-center gap-3"><h2 className="serif text-xl">Lĩnh vực cuộc sống</h2><span className="text-sm">{done}/{all.length} mục tiêu đã đạt</span>
