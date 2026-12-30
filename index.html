@@ -28,57 +28,14 @@ button:focus-visible,.inp:focus-visible{outline:2px solid #4A252B;outline-offset
 <body>
 <div id="root"></div>
 <script type="text/babel" data-presets="react">
-const {useState,useEffect,useRef}=React;
+const {useState,useEffect}=React;
 const {Home,Image,Target,CheckSquare,Flower2,BarChart3,Plus,X,Play,Pause,RotateCcw,Upload,Sparkles}=LucideReact;
 
 function useStore(key,init){
   const [v,set]=useState(()=>{try{const s=localStorage.getItem('peony27:'+key);return s?JSON.parse(s):init}catch{return init}});
-  const first=useRef(null);
-  useEffect(()=>{const s=JSON.stringify(v);try{localStorage.setItem('peony27:'+key,s)}catch{alertFull()}
-    if(first.current===null)first.current=s;else if(s!==first.current){first.current='';cloud.push(key,s)}},[v]);
+  useEffect(()=>{try{localStorage.setItem('peony27:'+key,JSON.stringify(v))}catch{alertFull()}},[v]);
   return [v,set];
 }
-const alertFull=()=>{const e=document.getElementById('warn');if(e)e.textContent='Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn.'};
-  // Đồng bộ: mỗi mục là một tài liệu riêng tư data/users/<id>/<mục>
-const cloud={col:null,assets:null,seen:{},urls:{},t:{},chain:{},
-  flag:k=>'peony27sync:'+k,
-  say(m){const e=document.getElementById('sync');if(e)e.textContent=m},
-  push(key,s){if(!this.col||key==='tab')return;
-    try{localStorage.setItem(this.flag(key),'1')}catch{}
-    this.say('Đang lưu…');clearTimeout(this.t[key]);this.t[key]=setTimeout(()=>this.send(key,s),700)},
-  send(key,s){return this.chain[key]=(this.chain[key]||Promise.resolve()).then(async()=>{try{
-    let out=s;
-    for(const d of new Set(s.match(/data:image\/[^"\\]+/g)||[])){
-      if(!this.urls[d]){const[h,b]=d.split(',');const blob=new Blob([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],{type:h.slice(5).split(';')[0]});
-        this.urls[d]=(await this.assets.upload(blob)).url}
-      out=out.split(d).join(this.urls[d])}
-    this.seen[key]=out;await this.col.doc(key).set({v:out});
-    localStorage.removeItem(this.flag(key));this.say('Đã đồng bộ')}
-    catch{this.say('Chưa đồng bộ được, mình sẽ thử lại khi bạn mở lại trang.')}})},
-  async replace(data){if(!this.col)return;
-    await Promise.all(Object.keys(this.seen).filter(k=>!(k in data)).map(k=>{delete this.seen[k];return this.col.doc(k).delete().catch(()=>{})}));
-    Object.entries(data).forEach(([k,v])=>this.push(k,JSON.stringify(v)))},
-  async start(ready,changed){
-    const local=()=>this.say('Chưa kết nối được: thay đổi lúc này chỉ lưu trên máy này.');
-    const timer=setTimeout(()=>{local();ready()},10000);
-    const fail=()=>{clearTimeout(timer);local();ready()};
-    try{
-      if(!window.claude?.use)return fail();
-      const[db,user,assets]=await Promise.all(['db','user','assets'].map(n=>window.claude.use(n)));
-      if(!db||!user)return fail();
-      const col=db.collection('data/users/'+await user.id());this.assets=assets;let started=false;
-      col.onSnapshot(snap=>{if(snap.metadata.fromCache)return;
-        let diff=false;const have={};
-        snap.docs.forEach(d=>{const k=d.id,r=d.data().v;have[k]=1;
-          if(localStorage.getItem(this.flag(k))||r===this.seen[k])return;
-          this.seen[k]=r;if(localStorage.getItem('peony27:'+k)!==r){try{localStorage.setItem('peony27:'+k,r);diff=true}catch{alertFull()}}});
-        this.col=col;
-        if(!started){started=true;clearTimeout(timer);this.say('Đã đồng bộ');
-          ourKeys().forEach(k=>{const n=k.slice(8);if(!have[n]||localStorage.getItem(this.flag(n)))this.push(n,localStorage.getItem(k))});
-          ready()}
-        if(diff)changed()},fail)
-    }catch{fail()}}
-};
 const alertFull=()=>{const e=document.getElementById('warn');if(e)e.textContent='Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn.'};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const dayKey=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].join('-');
@@ -441,7 +398,7 @@ function Backup({reload}){
     if(j.app!=='peony27'||!isMap(j.data)||!Object.keys(j.data).length||!Object.entries(j.data).every(([k,v])=>SHAPE[k]&&SHAPE[k](v)))throw 0;
     setPending(j.data);setMsg('')}catch{setPending(null);setMsg('File này không phải bản sao lưu hợp lệ của planner.')}};
   const restore=()=>{let old=[];try{
-    Object.entries(pending).forEach(([k,v])=>localStorage.setItem('peony27:'+k,JSON.stringify(v)));cloud.replace(pending);setPending(null);reload()}
+    old=ourKeys().map(k=>[k,localStorage.getItem(k)]);old.forEach(([k])=>localStorage.removeItem(k));
     Object.entries(pending).forEach(([k,v])=>localStorage.setItem('peony27:'+k,JSON.stringify(v)));reload()}
     catch{try{ourKeys().forEach(k=>localStorage.removeItem(k));old.forEach(([k,v])=>localStorage.setItem(k,v))}catch{}setMsg('Không khôi phục được: bộ nhớ trình duyệt đầy hoặc bị chặn.')}};
   return <div className="mb-4 text-sm"><div className="flex justify-end gap-2">
@@ -449,11 +406,7 @@ function Backup({reload}){
       <label className="bg-white border border-[#ffd3d0] rounded-full px-3 py-1.5 cursor-pointer">Nhập JSON<input type="file" accept=".json,application/json" className="sr-only" onChange={pick}/></label></div>
     {pending&&<div className="card mt-2 flex flex-wrap items-center gap-2"><span className="flex-1">Khôi phục sẽ thay toàn bộ dữ liệu hiện tại bằng dữ liệu trong file.</span><button className="btn" onClick={restore}>Khôi phục</button><button className="bg-white rounded-full px-4 py-2" onClick={()=>setPending(null)}>Hủy</button></div>}
     <p role="alert">{msg}</p></div>;
-function Root(){const [v,setV]=useState(0),[ready,setReady]=useState(false);
-  const reload=()=>setV(x=>x+1);
-  useEffect(()=>{cloud.start(()=>{setReady(true);reload()},reload)},[]);
-  return <div>{ready?<App key={v} reload={reload}/>:<p className="text-center py-20">Đang tải dữ liệu của bạn…</p>}
-    <p id="sync" role="status" className="text-center text-xs pb-4"></p></div>}
+}
 function Root(){const [v,setV]=useState(0);return <App key={v} reload={()=>setV(v+1)}/>}
 
 const TABS=[['Home',Home],['Vision',Image],['Goals',Target],['Action',CheckSquare],['Habits',Flower2],['Dashboard',BarChart3]];
