@@ -150,10 +150,10 @@ function Board(){
   const upload=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const img=new window.Image();const src=URL.createObjectURL(f);
     img.onload=()=>{const k=Math.min(1,600/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);add(c.toDataURL('image/jpeg',.8));URL.revokeObjectURL(src)};
     img.onerror=()=>setMsg('Không đọc được ảnh này, hãy thử file JPG hoặc PNG.');img.src=src};
-  return <section className="card"><h2 className="serif text-2xl">Ảnh tầm nhìn ({pics.length})</h2>
+  return <section className="card"><h2 className="serif text-2xl">My Vision Board ({pics.length})</h2>
     <div className="grid grid-cols-3 md:grid-cols-4 gap-2 mt-4 grid-flow-dense [&>figure:nth-child(6n+1)]:col-span-2 [&>figure:nth-child(6n+1)]:row-span-2">{pics.map(p=><figure key={p.id} className="relative aspect-square rounded-3xl overflow-hidden bg-white m-0">
       {p.url?(bad[p.id]?<p className="p-4 text-xs h-full grid place-items-center text-center">Không hiển thị được link này. Trang Artifact chặn ảnh từ web, hãy tải ảnh từ máy.</p>
-        :<img src={p.url} alt="Ảnh tầm nhìn" className="w-full h-full object-cover" onError={()=>setBad(b=>({...b,[p.id]:1}))}/>)
+        :<img src={p.url} alt="My Vision Board" className="w-full h-full object-cover" onError={()=>setBad(b=>({...b,[p.id]:1}))}/>)
         :<div className="h-full grid place-content-center text-center" style={{background:p.c}}><span className="text-5xl">{p.e}</span><figcaption className="serif mt-2">{p.label}</figcaption></div>}
       <button className="absolute top-2 right-2 bg-white rounded-full p-1.5" aria-label="Xóa ảnh" onClick={()=>setPics(pics.filter(x=>x.id!==p.id))}><X size={14}/></button></figure>)}</div>
     <AddRow placeholder="Dán link ảnh (https://…)" onAdd={add}/>
