@@ -24,6 +24,14 @@ button:focus-visible,.inp:focus-visible{outline:2px solid #4A252B;outline-offset
 .vinyl{animation:vinyl 3s linear infinite;animation-play-state:paused}
 .vinyl.spin{animation-play-state:running}
 </style>
+<style>
+.mood-range{-webkit-appearance:none;appearance:none;width:100%;height:48px;border-radius:999px;padding:0 4px;cursor:grab;touch-action:pan-y}
+.mood-range:active{cursor:grabbing}
+.mood-range::-webkit-slider-thumb{-webkit-appearance:none;width:40px;height:40px;border-radius:50%;border:4px solid #fff;background:transparent;box-shadow:0 1px 6px #4A252B55}
+.mood-range::-moz-range-thumb{width:32px;height:32px;border-radius:50%;border:4px solid #fff;background:transparent;box-shadow:0 1px 6px #4A252B55}
+.mood-range.empty::-webkit-slider-thumb{opacity:0}
+.mood-range.empty::-moz-range-thumb{opacity:0}
+</style>
 </head>
 <body>
 <div id="root"></div>
@@ -115,7 +123,19 @@ function Pomodoro({t,setT}){
       <button className="btn" onClick={()=>setT({end:null,left:FULL})} aria-label="Đặt lại"><RotateCcw size={16}/></button></div></section>;
 }
 
-const MOODS=[['Bình yên','#9BCB9B','Bình yên'],['Hy vọng','#94BCE8','Hy vọng'],['Hạnh phúc','#FBBF24','Hạnh phúc'],['Năng lượng','#FF7A70','Năng lượng'],['Bất an','#BBA3DF','Bất an'],['Mệt mỏi','#B9AEB0','Mệt mỏi']];
+const MOODS=[['Bình yên','#94BCE8'],['Mơ màng','#BBA3DF'],['Hạnh phúc','#E8A0B4'],['Năng lượng','#F2D45C'],['Biết ơn','#9BCB9B'],['Bồn chồn','#EDA877'],['Buồn','#7A8BA8'],['Mệt mỏi','#A7A2A8']].map(([n,c])=>[n,c,n]);
+function MoodPalette({value,onPick}){
+  const [pos,setPos]=useStore('moodPos',{});
+  const saved=pos[dayKey()];
+  return <div className="grid gap-4 mt-4">{[MOODS.slice(0,4),MOODS.slice(4)].map((row,i)=>{
+    const j=row.findIndex(m=>m[0]===value),on=j>=0,x=on?(saved?.name===value?saved.x:12.5+j*25):50;
+    const move=v=>{const name=row[Math.min(3,Math.floor(v/25))][0];setPos({...pos,[dayKey()]:{name,x:v}});onPick(name)};
+    return <div key={i}>
+      <input type="range" min="0" max="100" step="0.5" value={x} aria-label={'Thanh cảm xúc '+(i+1)} aria-valuetext={on?value:'Chưa chọn'}
+        className={'mood-range '+(on?'':'empty')} style={{background:`linear-gradient(90deg,${row.map((m,k)=>m[1]+' '+(12.5+k*25)+'%').join()})`}}
+        onChange={e=>move(+e.target.value)} onClick={e=>move(+e.target.value)}/>
+      <div className="grid grid-cols-4 text-center text-xs mt-1">{row.map(([n])=><span key={n} className={value===n?'font-bold':''}>{n}</span>)}</div></div>})}</div>;
+}
 
 function HomeTab({goals,tasks,setTasks,timer,setTimer}){
   const all=goals.flat(), done=all.filter(g=>g.done).length;
@@ -135,8 +155,7 @@ function HomeTab({goals,tasks,setTasks,timer,setTimer}){
     <Pomodoro t={timer} setT={setTimer}/>
     <Garden/>
     <section className="card lg:col-span-3"><h2 className="serif text-2xl">Hôm nay của bạn mang màu gì?</h2>
-      <div className="flex flex-wrap gap-3 mt-4">{MOODS.map(([n,c,f])=><button key={n} aria-pressed={mood?.[0]===n} onClick={()=>setMoods({...moods,[dayKey()]:n})} className={'flex items-center gap-2 rounded-full px-4 py-2 bg-white border-2 '+(mood?.[0]===n?'border-[#FF7A70]':'border-transparent')}>
-        <i className="w-6 h-6 rounded-full" style={{background:c}}/>{f}</button>)}</div>
+      <MoodPalette value={mood?.[0]} onPick={n=>setMoods({...moods,[dayKey()]:n})}/>
       {mood&&<p className="mt-3 text-sm">Đã lưu: hôm nay là một ngày {mood[2].toLowerCase()}.</p>}</section></div>;
 }
 
@@ -197,19 +216,19 @@ const initBig=[
   {id:'b2',title:'Tự tin nói tiếng Anh',area:6,due:'2027-09-30',e:'🗣️',steps:[step('1','Chọn tài liệu luyện nghe',true),step('2','Luyện nói 20 phút mỗi ngày'),step('3','Thu âm một bài nói')]}
 ];
 
-function GoalsTab(){
-  const [list,setList]=useStore('bigGoals',initBig);
+function GoalsTab({list,setList,doneIds}){
   const [msg,setMsg]=useState('');
   const patch=(id,p)=>setList(l=>l.map(g=>g.id===id?{...g,...p}:g));
   const steps=list.flatMap(g=>g.steps);
-  const achieved=list.filter(g=>g.steps.length&&g.steps.every(s=>s.done)).length;
+  const isDone=g=>doneIds.has(g.vid)||(g.steps.length>0&&g.steps.every(s=>s.done));
+  const achieved=list.filter(isDone).length;
   const pick=(id,e)=>{const f=e.target.files[0];e.target.value='';if(f)shrink(f,img=>{setMsg('');patch(id,{img})},()=>setMsg('Không đọc được ảnh này, hãy thử file JPG hoặc PNG.'))};
   return <div className="grid gap-5">
     <section className="card"><h2 className="serif text-3xl">Mục tiêu lớn</h2>
       <div className="grid grid-cols-3 gap-3 mt-4 text-center">{[[list.length,'Mục tiêu'],[achieved,'Đã đạt'],[steps.filter(s=>s.done).length+'/'+steps.length,'Bước đã xong']].map(([n,l])=><div key={l} className="bg-white rounded-3xl p-3"><b className="serif text-3xl">{n}</b><div className="text-xs">{l}</div></div>)}</div>
       <AddRow placeholder="Tên mục tiêu lớn mới" onAdd={title=>setList([{id:uid(),title,area:0,due:'2027-12-31',e:'🌷',steps:[]},...list])}/>
       <p className="text-sm mt-2" role="status">{msg}</p></section>
-    <div className="grid lg:grid-cols-2 gap-5">{list.map(g=>{const pct=g.steps.length?Math.round(g.steps.filter(s=>s.done).length/g.steps.length*100):0;return <article key={g.id} className="card">
+    <div className="grid lg:grid-cols-2 gap-5">{list.map(g=>{const pct=doneIds.has(g.vid)?100:g.steps.length?Math.round(g.steps.filter(s=>s.done).length/g.steps.length*100):0;return <article key={g.id} className="card">
       <div className="h-40 rounded-3xl overflow-hidden relative grid place-items-center text-6xl" style={{background:'linear-gradient(135deg,#FFD9DE,#FFE9B8)'}}>
         {g.img?<img src={g.img} alt={g.title} className="w-full h-full object-cover"/>:g.e}
         <label className="btn absolute bottom-2 right-2 text-xs cursor-pointer"><Upload size={14}/>Đổi ảnh<input type="file" accept="image/*" className="sr-only" onChange={e=>pick(g.id,e)}/></label></div>
@@ -223,45 +242,77 @@ function GoalsTab(){
 }
 
 const WD=['CN','T2','T3','T4','T5','T6','T7'];
+const iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+const onDay=(r,x)=>!r.once||r.due===iso(x)||r.days.includes(dayKey(x));
+const vn=v=>v.split('-').reverse().join('/');
 function ActionTab(){
   const [rows,setRows]=useStore('actions',initActions);
-  const [mode,setMode]=useState('Tuần');
+  const [mode,setMode]=useState('Ngày');
   const [cur,setCur]=useState(new Date());
-  const y=cur.getFullYear(),m=cur.getMonth(),d=cur.getDate();
-  const mon=d-(cur.getDay()+6)%7;
-  const cols=mode==='Ngày'?[cur]:mode==='Tuần'?[0,1,2,3,4,5,6].map(i=>new Date(y,m,mon+i)):Array.from({length:new Date(y,m+1,0).getDate()},(_,i)=>new Date(y,m,i+1));
+  const [filter,setFilter]=useState(null);
+  const [form,setForm]=useState(null);
+  const y=cur.getFullYear(),m=cur.getMonth(),d=cur.getDate(),mon=d-(cur.getDay()+6)%7;
+  const week=[0,1,2,3,4,5,6].map(i=>new Date(y,m,mon+i));
+  const cols=mode==='Tháng'?Array.from({length:new Date(y,m+1,0).getDate()},(_,i)=>new Date(y,m,i+1)):mode==='Tuần'?week:[cur];
   const move=n=>setCur(mode==='Tháng'?new Date(y,m+n,1):new Date(y,m,d+n*(mode==='Tuần'?7:1)));
-  const fmt=x=>x.getDate()+'/'+(x.getMonth()+1);
-  const label=mode==='Ngày'?cur.toLocaleDateString('vi-VN'):mode==='Tuần'?fmt(cols[0])+' – '+fmt(cols[6])+'/'+cols[6].getFullYear():'Tháng '+(m+1)+'/'+y;
-  const keys=cols.map(x=>dayKey(x)),total=rows.length*keys.length;
-  const done=rows.reduce((s,r)=>s+keys.filter(k=>r.days.includes(k)).length,0);
-  const wk=mode==='Tuần';
-  const goal=wk?rows.reduce((s,r)=>s+(r.per||7),0):total;
-  const got=wk?rows.reduce((s,r)=>s+Math.min(r.per||7,keys.filter(k=>r.days.includes(k)).length),0):done;
-  const pct=goal?Math.round(got/goal*100):0;
-  const toggle=(id,k)=>setRows(rows.map(r=>r.id===id?{...r,days:r.days.includes(k)?r.days.filter(x=>x!==k):[...r.days,k]}:r));
-  return <section className="card">
-    <h2 className="serif text-3xl">Tiến độ {mode.toLowerCase()}</h2>
-    <div className="flex flex-wrap items-center gap-2 mt-3">{['Ngày','Tuần','Tháng'].map(x=><button key={x} aria-pressed={mode===x} onClick={()=>setMode(x)} className={'rounded-full px-4 py-2 '+(mode===x?'bg-[#FF7A70] font-semibold':'bg-white')}>{x}</button>)}
-      <span className="flex-1"/>
-      <button className="bg-white rounded-full p-2" aria-label="Trước" onClick={()=>move(-1)}><ChevronLeft size={18}/></button><b>{label}</b>
-      <button className="bg-white rounded-full p-2" aria-label="Sau" onClick={()=>move(1)}><ChevronRight size={18}/></button>
-      <button className="btn" onClick={()=>setCur(new Date())}>Hôm nay</button></div>
-    <p className="text-sm mt-3">{got}/{goal} lượt hoàn thành ({pct}%)</p>
-    <div className="h-3 bg-white rounded-full overflow-hidden mt-1"><div className="h-full bg-[#FF7A70] transition-all" style={{width:pct+'%'}}/></div>
-    {wk?<WeekList {...{rows,setRows,cols,toggle}}/>:mode==='Tháng'?<MonthView key={label} {...{rows,cols,toggle}}/>:<div className="overflow-x-auto mt-4"><table className="w-full border-separate border-spacing-1 text-sm">
-      <thead><tr><th className="sticky left-0 z-[1] bg-[#FFEFF1] text-left min-w-[9rem]">Công việc</th>{cols.map(x=><th key={dayKey(x)} className={'min-w-[2.5rem] rounded-xl '+(dayKey(x)===dayKey()?'bg-[#FBBF24]':'')}>{WD[x.getDay()]}<div className="text-xs font-normal">{x.getDate()}</div></th>)}</tr></thead>
-      <tbody>{rows.map(r=><tr key={r.id}><th className="sticky left-0 z-[1] bg-[#FFEFF1] text-left font-medium max-w-[14rem]"><div className="flex items-center gap-2"><span className="flex-1 break-words min-w-0">{r.name}</span><button aria-label={'Xóa '+r.name} onClick={()=>setRows(rows.filter(z=>z.id!==r.id))}><X size={14}/></button></div></th>
-        {cols.map(x=>{const k=dayKey(x),on=r.days.includes(k);return <td key={k}><button aria-pressed={on} aria-label={r.name+' ngày '+fmt(x)} onClick={()=>toggle(r.id,k)} className={'w-full h-10 rounded-xl font-bold '+(on?'bg-[#FF7A70]':'bg-white')}>{on?'✓':''}</button></td>})}</tr>)}</tbody></table></div>}
-    {!rows.length&&<p className="text-sm">Chưa có công việc nào. Thêm công việc bên dưới.</p>}
-    <AddRow placeholder="Thêm công việc" onAdd={name=>setRows([...rows,{id:uid(),name,days:[]}])}/></section>;
+  const now=new Date(),today=dayKey(),t=iso(now);
+  const thisWeek=[0,1,2,3,4,5,6].map(i=>dayKey(next(now,i-(now.getDay()+6)%7)));
+  const count=(r,keys)=>keys.filter(k=>r.days.includes(k)).length;
+  const late=rows.filter(r=>r.once&&r.due&&r.due<t&&!r.days.length);
+  const todo=rows.filter(r=>r.once?r.due===t&&!r.days.length:!r.days.includes(today)&&count(r,thisWeek)<(r.per||7));
+  const none=rows.filter(r=>r.once&&!r.due&&!r.days.length);
+  const groups={'Quá hạn':[late,'#FFB3AB'],'Còn làm hôm nay':[todo,'#FFDFA0'],'Chưa xếp lịch':[none,'#FFD9DE']};
+  const wkeys=week.map(x=>dayKey(x));
+  const goal=rows.reduce((a,r)=>a+(r.once?(week.some(x=>r.due===iso(x))?1:0):r.per||7),0);
+  const got=rows.reduce((a,r)=>a+(r.once?(week.some(x=>r.due===iso(x))&&r.days.length?1:0):Math.min(r.per||7,count(r,wkeys))),0);
+  const toggle=(id,k)=>setRows(rows.map(r=>r.id===id?{...r,days:r.days.includes(k)?r.days.filter(x=>x!==k):r.once?[k]:[...r.days,k]}:r));
+  const patch=(id,p)=>setRows(rows.map(r=>r.id===id?{...r,...p}:r));
+  const item=r=>{const k=dayKey(cur),on=r.once?r.days.length>0:r.days.includes(k);return <div key={r.id} className="flex flex-wrap items-center gap-3 bg-white rounded-2xl px-4 py-3 mt-2">
+    <input type="checkbox" aria-label={r.name} className="w-5 h-5 accent-[#FF7A70]" checked={on} onChange={()=>toggle(r.id,r.once&&on?r.days[0]:k)}/>
+    <span className="flex-1 min-w-[9rem] break-words"><b className={on?'line-through':''}>{r.name}</b><span className="block text-xs">{AREAS[r.area??4]}</span></span>
+    {r.once?<input type="date" aria-label="Hạn" className="text-xs bg-[#FFEFF1] rounded-full px-2 py-1" value={r.due||''} onChange={e=>patch(r.id,{due:e.target.value})}/>
+    :<span className="text-xs">{r.per||7} lần/tuần</span>}
+    <span className="text-xs rounded-full px-2 py-1 bg-[#FFEFF1]">{r.once?(on?'Đã xong':!r.due?'Chưa xếp lịch':r.due<t?'Quá hạn':'Đúng hạn'):count(r,wkeys)+'/'+(r.per||7)+' tuần này'}</span>
+    <button aria-label={'Xóa '+r.name} onClick={()=>setRows(rows.filter(z=>z.id!==r.id))}><X size={16}/></button></div>};
+  const next3=[...late,...todo,...none].slice(0,3);
+  const shown=filter?groups[filter][0]:mode==='Ngày'?rows.filter(r=>onDay(r,cur)):mode==='Tất cả việc'?rows:mode==='Tuần'?rows.filter(r=>r.once&&week.some(x=>onDay(r,x))):[];
+  const add=()=>{if(!form.name.trim())return;const {type,...f}=form;setRows([...rows,{...f,name:f.name.trim(),id:uid(),days:[],once:type==='once'}]);setForm(null)};
+  const field="bg-white rounded-full px-3 py-2 text-sm";
+  return <div className="grid gap-4">
+    <section className="card grid gap-4 lg:grid-cols-[1fr_1.5fr_auto] items-center">
+      <div className="flex items-center gap-3">
+        <div className="w-24 h-24 shrink-0 rounded-full grid place-items-center" style={{background:'repeating-radial-gradient(circle,#4A252B 0 3px,#6b3a42 3px 5px)'}}><div className="w-10 h-10 rounded-full bg-[#FFB3AB] grid place-items-center">🌸</div></div>
+        <div><h2 className="serif text-2xl">{mode==='Tuần'?'Weekly':mode==='Tháng'?'Monthly':'Daily'} Plan</h2>
+          <p className="text-xs">{cur.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'numeric'})}</p>
+          <div className="flex gap-2 mt-2"><button className={field} aria-label="Trước" onClick={()=>move(-1)}><ChevronLeft size={16}/></button><button className={field} aria-label="Sau" onClick={()=>move(1)}><ChevronRight size={16}/></button></div></div></div>
+      <div className="min-w-0"><h3 className="serif text-xl">My Checklist</h3>
+        {next3.map(r=><div key={r.id} className="grid grid-cols-[1fr_1.4fr_auto] gap-2 text-xs py-2 border-b-2 border-white"><span className="truncate">{AREAS[r.area??4]}</span><b className="truncate">{r.name}</b><span>{!r.once?'Hôm nay':!r.due?'Chưa đặt':vn(r.due)}</span></div>)}
+        {!next3.length&&<p className="text-sm">Hôm nay xong hết rồi.</p>}</div>
+      <div className="text-center"><Ring pct={goal?Math.round(got/goal*100):0} sub={`${got}/${goal} lượt`}/></div></section>
+    <div className="grid sm:grid-cols-3 gap-3">{Object.entries(groups).map(([n,[l,c]])=><button key={n} aria-pressed={filter===n} onClick={()=>setFilter(filter===n?null:n)} className={'flex justify-between rounded-full px-5 py-3 font-semibold border-2 '+(filter===n?'border-[#4A252B]':'border-transparent')} style={{background:c}}><span>{n}</span><span>{l.length}</span></button>)}</div>
+    <section className="card">
+      <div className="flex flex-wrap items-center gap-2">{['Tất cả việc','Ngày','Tuần','Tháng'].map(x=><button key={x} aria-pressed={!filter&&mode===x} onClick={()=>{setMode(x);setFilter(null)}} className={'rounded-full px-4 py-2 text-sm '+(!filter&&mode===x?'bg-[#FF7A70] font-semibold':'bg-white')}>{x}</button>)}
+        <span className="flex-1"/><input type="date" aria-label="Chọn ngày" className={field} value={iso(cur)} onChange={e=>e.target.value&&setCur(parseK(e.target.value))}/>
+        <button className={field} onClick={()=>setCur(new Date())}>Hôm nay</button>
+        <button className="btn" onClick={()=>setForm(form?null:{name:'',area:4,type:'repeat',per:3,due:iso(cur)})}><Plus size={16}/>Thêm việc</button></div>
+      {form&&<div className="flex flex-wrap gap-2 mt-3">
+        <input aria-label="Tên việc" placeholder="Tên việc" className={field+' flex-1 min-w-[10rem]'} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} onKeyDown={e=>e.key==='Enter'&&add()}/>
+        <select aria-label="Lĩnh vực" className={field} value={form.area} onChange={e=>setForm({...form,area:+e.target.value})}>{AREAS.map((a,i)=><option key={a} value={i}>{a}</option>)}</select>
+        <select aria-label="Loại việc" className={field} value={form.type} onChange={e=>setForm({...form,type:e.target.value})}><option value="repeat">Lặp lại</option><option value="once">Làm một lần</option></select>
+        {form.type==='once'?<input type="date" aria-label="Hạn (có thể để trống)" className={field} value={form.due} onChange={e=>setForm({...form,due:e.target.value})}/>
+        :<select aria-label="Số lần mỗi tuần" className={field} value={form.per} onChange={e=>setForm({...form,per:+e.target.value})}>{[1,2,3,4,5,6,7].map(i=><option key={i} value={i}>{i} lần/tuần</option>)}</select>}
+        <button className="btn" onClick={add}>Lưu</button></div>}
+      <h3 className="serif text-xl mt-4">{filter||(mode==='Ngày'?'Ngày '+cur.toLocaleDateString('vi-VN'):mode==='Tuần'?'Tuần '+week[0].toLocaleDateString('vi-VN')+' – '+week[6].toLocaleDateString('vi-VN'):mode)}</h3>
+      {!filter&&mode==='Tuần'&&<WeekList {...{rows,setRows,cols:week,toggle}}/>}
+      {!filter&&mode==='Tháng'?<MonthView key={m+'-'+y} {...{rows,cols,toggle}}/>:shown.map(item)}
+      {!shown.length&&(filter||mode==='Ngày'||mode==='Tất cả việc')&&<p className="text-sm mt-2">Không có việc nào ở đây.</p>}</section></div>;
 }
 
 function WeekList({rows,setRows,cols,toggle}){
   const patch=(id,p)=>setRows(rows.map(r=>r.id===id?{...r,...p}:r));
   return <div className="mt-4">
     <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center">{cols.map(x=><div key={dayKey(x)} className={'rounded-2xl py-2 '+(dayKey(x)===dayKey()?'bg-[#FBBF24]':'bg-white')}><div className="text-xs">{WD[x.getDay()]}</div><div className="serif text-xl">{String(x.getDate()).padStart(2,'0')}</div></div>)}</div>
-    {rows.map(r=>{const per=r.per||7,n=cols.filter(x=>r.days.includes(dayKey(x))).length;return <div key={r.id} className="py-3 border-b-2 border-white">
+    {rows.filter(r=>!r.once).map(r=>{const per=r.per||7,n=cols.filter(x=>r.days.includes(dayKey(x))).length;return <div key={r.id} className="py-3 border-b-2 border-white">
       <div className="flex flex-wrap items-center gap-2">
         <b className="flex-1 min-w-[10rem] break-words">{r.name}</b>
         <select aria-label="Lĩnh vực" className="bg-white rounded-full px-2 py-1 text-xs" value={r.area??4} onChange={e=>patch(r.id,{area:+e.target.value})}>{AREAS.map((a,i)=><option key={a} value={i}>{a}</option>)}</select>
@@ -293,16 +344,16 @@ function MonthView({rows,cols,toggle}){
   return <div className="mt-4">
     <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center">{['T2','T3','T4','T5','T6','T7','CN'].map(w=><b key={w} className="text-xs">{w}</b>)}
       {Array.from({length:(cols[0].getDay()+6)%7},(_,i)=><span key={'b'+i}/>)}
-      {cols.map(x=>{const key=dayKey(x),n=rows.filter(r=>r.days.includes(key)).length,on=key===k;return <button key={key} aria-pressed={on} onClick={()=>setSel(x)} className={'rounded-2xl py-2 border-2 '+(on?'bg-[#FF7A70] ':rows.length&&n===rows.length?'bg-[#FBBF24] ':'bg-white ')+(key===dayKey()?'border-[#4A252B]':'border-transparent')}>
-        <div className="font-semibold">{String(x.getDate()).padStart(2,'0')}</div><div className="text-xs">{n}/{rows.length}</div></button>})}</div>
+      {cols.map(x=>{const key=dayKey(x),list=rows.filter(r=>onDay(r,x)),n=list.filter(r=>r.days.includes(key)).length,on=key===k;return <button key={key} aria-pressed={on} onClick={()=>setSel(x)} className={'rounded-2xl py-2 border-2 '+(on?'bg-[#FF7A70] ':list.length&&n===list.length?'bg-[#FBBF24] ':'bg-white ')+(key===dayKey()?'border-[#4A252B]':'border-transparent')}>
+        <div className="font-semibold">{String(x.getDate()).padStart(2,'0')}</div><div className="text-xs">{n}/{list.length}</div></button>})}</div>
     <h3 className="serif text-xl mt-5">Ngày {sel.toLocaleDateString('vi-VN')}</h3>
-    {rows.map(r=><label key={r.id} className="flex items-center gap-3 bg-white rounded-2xl px-4 py-3 mt-2 cursor-pointer"><input type="checkbox" className="w-5 h-5 accent-[#FF7A70]" checked={r.days.includes(k)} onChange={()=>toggle(r.id,k)}/>
+    {rows.filter(r=>onDay(r,sel)).map(r=><label key={r.id} className="flex items-center gap-3 bg-white rounded-2xl px-4 py-3 mt-2 cursor-pointer"><input type="checkbox" className="w-5 h-5 accent-[#FF7A70]" checked={r.days.includes(k)} onChange={()=>toggle(r.id,k)}/>
       <span className="flex-1 min-w-0 break-words"><b>{r.name}</b><span className="block text-xs">{AREAS[r.area??4]}, {r.per||7} lần/tuần</span></span></label>)}</div>;
 }
 
 const initHabits=['Uống đủ nước','Đọc sách','Ngủ trước 23h'].map((name,i)=>({id:'h'+i,name,days:[]}));
 const initActions=['Học bài 1 tiếng','Tập thể dục','Ôn từ vựng'].map((name,i)=>({id:'a'+i,name,days:[]}));
-const LEGACY=[['Hồng','#FF9EBB','Ngọt ngào'],['San hô','#FF7A70','Hứng khởi'],['Vàng','#FBBF24','Vui vẻ'],['Xanh lá','#9BCB9B','Bình yên'],['Xanh dương','#94BCE8','Trầm lắng'],['Tím','#BBA3DF','Mơ mộng']];
+const LEGACY=[['Hy vọng','#94BCE8','Hy vọng'],['Bất an','#BBA3DF','Bất an'],['Hồng','#FF9EBB','Ngọt ngào'],['San hô','#FF7A70','Hứng khởi'],['Vàng','#FBBF24','Vui vẻ'],['Xanh lá','#9BCB9B','Bình yên'],['Xanh dương','#94BCE8','Trầm lắng'],['Tím','#BBA3DF','Mơ mộng']];
 const moodOf=n=>MOODS.find(m=>m[0]===n)||LEGACY.find(m=>m[0]===n);
 const parseK=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const next=(d,n=1)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
@@ -344,7 +395,7 @@ function HabitsTab(){
         {Array.from({length:(first.getDay()+6)%7},(_,i)=><span key={'b'+i}/>)}
         {Array.from({length:len},(_,i)=>{const k=dayKey(next(first,i)),m=moodOf(moods[k]);return <span key={k} title={(m?m[2]:'')+(notes[k]?': '+notes[k]:'')} className={'aspect-square rounded-full grid place-items-center border-2 '+(k===today?'border-[#4A252B]':'border-transparent')} style={{background:m?m[1]:'#fff'}}>{i+1}</span>})}</div></section>
     <section className="card"><h2 className="serif text-xl">Hôm nay của bạn mang màu gì?</h2>
-      <div className="grid grid-cols-3 gap-2 mt-3">{MOODS.map(([n,c,f])=><button key={n} aria-pressed={moods[today]===n} onClick={()=>setMoods({...moods,[today]:n})} className={'bg-white rounded-2xl p-3 text-sm border-2 '+(moods[today]===n?'border-[#4A252B]':'border-transparent')}><i className="block w-8 h-8 mx-auto mb-1 rounded-full" style={{background:c}}/>{f}</button>)}</div>
+      <MoodPalette value={moods[today]} onPick={n=>setMoods({...moods,[today]:n})}/>
       <textarea aria-label="Ghi chú tâm trạng" rows="3" maxLength="200" placeholder="Ghi chú ngắn cho hôm nay" className="w-full mt-3 bg-white rounded-2xl p-3" value={notes[today]||''} onChange={e=>setNotes({...notes,[today]:e.target.value})}/></section></div>;
 }
 
@@ -381,7 +432,7 @@ function Dashboard(){
 
 const isList=(a,f)=>Array.isArray(a)&&a.every(x=>x&&typeof x==='object'&&(!f||Array.isArray(x[f])));
 const isMap=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
-const SHAPE={habits:v=>isList(v,'days'),actions:v=>isList(v,'days'),tasks:v=>isList(v),bigGoals:v=>isList(v,'steps'),pics:v=>isList(v),goals:v=>Array.isArray(v)&&v.length===10&&v.every(x=>isList(x)),moods:isMap,moodNotes:isMap,timer:isMap,letter:v=>typeof v==='string',tab:v=>typeof v==='string'};
+const SHAPE={moodPos:isMap,linked:v=>Array.isArray(v),habits:v=>isList(v,'days'),actions:v=>isList(v,'days'),tasks:v=>isList(v),bigGoals:v=>isList(v,'steps'),pics:v=>isList(v),goals:v=>Array.isArray(v)&&v.length===10&&v.every(x=>isList(x)),moods:isMap,moodNotes:isMap,timer:isMap,letter:v=>typeof v==='string',tab:v=>typeof v==='string'};
 const ourKeys=()=>Object.keys(localStorage).filter(k=>k.startsWith('peony27:'));
 
 function Backup({reload}){
@@ -413,6 +464,18 @@ const TABS=[['Home',Home],['Vision',Image],['Goals',Target],['Action',CheckSquar
 function App({reload}){
   const [tab,setTab]=useStore('tab','Home');
   const [goals,setGoals]=useStore('goals',initGoals);
+  const [big,setBig]=useStore('bigGoals',initBig);
+  const [linked,setLinked]=useStore('linked',[]);
+  useEffect(()=>{
+    const items=goals.flatMap((a,area)=>a.map(x=>({...x,area}))),ids=new Set(items.map(x=>x.id));
+    const fresh=items.filter(x=>!linked.includes(x.id));
+    setBig(l=>fresh.reduce((out,x)=>{
+      if(out.some(g=>g.vid===x.id))return out;
+      const same=out.find(g=>!g.vid&&g.title===x.text);
+      return same?out.map(g=>g===same?{...g,vid:x.id}:g):[{id:'v'+x.id,vid:x.id,title:x.text,area:x.area,due:'2027-12-31',e:'🌷',steps:[]},...out];
+    },l.filter(g=>!g.vid||ids.has(g.vid)||g.steps.length||g.img)));
+    if(fresh.length)setLinked([...linked,...fresh.map(x=>x.id)]);
+  },[goals]);
   const [tasks,setTasks]=useStore('tasks',[]);
   const [timer,setTimer]=useStore('timer',{end:null,left:FULL});
   return <div className="max-w-6xl mx-auto p-3 sm:p-6">
@@ -421,7 +484,7 @@ function App({reload}){
     <p id="warn" role="alert" className="text-sm font-semibold"></p>
     {tab==='Home'?<HomeTab {...{goals,tasks,setTasks,timer,setTimer}}/>
     :tab==='Vision'?<VisionTab {...{goals,setGoals}}/>
-    :tab==='Habits'?<HabitsTab/>:tab==='Dashboard'?<Dashboard/>:tab==='Goals'?<GoalsTab/>:tab==='Action'?<ActionTab/>
+    :tab==='Habits'?<HabitsTab/>:tab==='Dashboard'?<Dashboard/>:tab==='Goals'?<GoalsTab list={big} setList={setBig} doneIds={new Set(goals.flat().filter(x=>x.done).map(x=>x.id))}/>:tab==='Action'?<ActionTab/>
     :<div className="card text-center !py-20"><Flower2 className="mx-auto text-[#FBBF24]" size={48}/><h2 className="serif text-3xl mt-3">{tab}</h2><p>Đang cập nhật</p></div>}
   </div>;
 }
