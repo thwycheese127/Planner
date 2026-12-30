@@ -20,8 +20,9 @@ body{background:#FFF9F7;color:#4A252B;font-family:'Be Vietnam Pro',sans-serif;ma
 .btn{background:#FF7A70;color:#4A252B;border-radius:999px;padding:8px 16px;font-weight:600;display:inline-flex;gap:6px;align-items:center}
 .inp{background:#fff;border-radius:999px;padding:8px 14px;border:1px solid #ffd3d0;min-width:0;flex:1}
 button:focus-visible,.inp:focus-visible{outline:2px solid #4A252B;outline-offset:2px}
-.spin{animation:spin 4s linear infinite}
-@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+@keyframes vinyl{to{transform:rotate(360deg)}}
+.vinyl{animation:vinyl 3s linear infinite;animation-play-state:paused}
+.vinyl.spin{animation-play-state:running}
 </style>
 </head>
 <body>
