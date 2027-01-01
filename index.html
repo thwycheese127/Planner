@@ -96,6 +96,10 @@ button:focus-visible,.inp:focus-visible{outline:2px solid #4A252B;outline-offset
 .mood-range::-moz-range-thumb{width:32px;height:32px;border-radius:50%;border:4px solid #fff;background:transparent;box-shadow:0 1px 6px #4A252B55}
 .mood-range.empty::-webkit-slider-thumb{opacity:0}
 .mood-range.empty::-moz-range-thumb{opacity:0}
+.zoom-range{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:999px;background:#F4D5E0;outline:none;cursor:pointer}
+.zoom-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;background:#D87D9A;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(154,67,96,.38);cursor:pointer}
+.zoom-range::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#D87D9A;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(154,67,96,.38);cursor:pointer}
+.zoom-range::-moz-range-track{height:6px;border-radius:999px;background:#F4D5E0}
 </style>
 </head>
 <body>
@@ -376,23 +380,40 @@ function SoftSelect({value,options,onChange,ariaLabel,className='',disabled=fals
 }
 
 function FrameEditor({posX=50,posY=50,zoom=1,onChange,onDone}){
-  const nudge=(dx,dy)=>onChange({posX:Math.max(0,Math.min(100,Math.round(posX+dx))),posY:Math.max(0,Math.min(100,Math.round(posY+dy)))});
-  return <div onClick={e=>e.stopPropagation()} className="absolute inset-x-2 bottom-2 z-20 bg-white/95 backdrop-blur-md rounded-2xl p-2 shadow-lg border border-[#F3D2DC] flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-[#5A2E35]">
-    <div className="flex items-center gap-1">
-      <button type="button" title="Sang trái" onClick={()=>nudge(-8,0)} className="w-6 h-6 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] grid place-items-center font-bold cursor-pointer">←</button>
-      <button type="button" title="Lên trên" onClick={()=>nudge(0,-8)} className="w-6 h-6 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] grid place-items-center font-bold cursor-pointer">↑</button>
-      <button type="button" title="Xuống dưới" onClick={()=>nudge(0,8)} className="w-6 h-6 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] grid place-items-center font-bold cursor-pointer">↓</button>
-      <button type="button" title="Sang phải" onClick={()=>nudge(8,0)} className="w-6 h-6 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] grid place-items-center font-bold cursor-pointer">→</button>
+  const barRef=useRef(null);
+  const stop=e=>e.stopPropagation();
+  const nudge=(dx,dy)=>{
+    let nextZ=zoom;
+    const img=barRef.current?.parentElement?.querySelector('img');
+    if(img&&img.naturalWidth&&img.clientWidth&&nextZ<=1.02){
+      const natR=img.naturalWidth/img.naturalHeight,boxR=img.clientWidth/img.clientHeight;
+      const slackX=(natR>boxR?img.clientHeight*natR:img.clientWidth)*nextZ-img.clientWidth;
+      const slackY=(natR>boxR?img.clientHeight:img.clientWidth/natR)*nextZ-img.clientHeight;
+      if((dx!==0&&slackX<4)||(dy!==0&&slackY<4)) nextZ=1.35;
+    }
+    onChange({posX:Math.max(0,Math.min(100,Math.round(posX+dx))),posY:Math.max(0,Math.min(100,Math.round(posY+dy))),...(nextZ!==zoom?{zoom:nextZ}:{})});
+  };
+  return <>
+    <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-10 opacity-40" style={{backgroundImage:'linear-gradient(to right,transparent 33.2%,rgba(255,255,255,.85) 33.3%,rgba(255,255,255,.85) 33.6%,transparent 33.7%,transparent 66.5%,rgba(255,255,255,.85) 66.6%,rgba(255,255,255,.85) 66.9%,transparent 67%),linear-gradient(to bottom,transparent 33.2%,rgba(255,255,255,.85) 33.3%,rgba(255,255,255,.85) 33.6%,transparent 33.7%,transparent 66.5%,rgba(255,255,255,.85) 66.6%,rgba(255,255,255,.85) 66.9%,transparent 67%)'}}/>
+    <span className="absolute top-2 left-2 z-20 pointer-events-none px-2.5 py-0.5 rounded-full bg-white/85 backdrop-blur-sm text-[10px] font-medium text-[#7A3F52] shadow-sm border border-[#F3D2DC]">Kéo ảnh để chỉnh góc</span>
+    <div ref={barRef} onPointerDown={stop} onMouseDown={stop} onClick={stop} className="absolute inset-x-2 bottom-2 z-20 bg-white/95 backdrop-blur-md rounded-2xl p-2 shadow-lg border border-[#F3D2DC] flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-[#5A2E35]">
+      <div className="flex items-center gap-1">
+        <button type="button" title="Sang trái" onClick={()=>nudge(-12,0)} className="w-6 h-6 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] grid place-items-center font-bold cursor-pointer">←</button>
+        <button type="button" title="Lên trên" onClick={()=>nudge(0,-12)} className="w-6 h-6 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] grid place-items-center font-bold cursor-pointer">↑</button>
+        <button type="button" title="Xuống dưới" onClick={()=>nudge(0,12)} className="w-6 h-6 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] grid place-items-center font-bold cursor-pointer">↓</button>
+        <button type="button" title="Sang phải" onClick={()=>nudge(12,0)} className="w-6 h-6 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] grid place-items-center font-bold cursor-pointer">→</button>
+      </div>
+      <label className="flex items-center gap-1.5 flex-1 min-w-[6.5rem] px-1">
+        <span className="text-[10px] opacity-75 shrink-0">Zoom</span>
+        <input type="range" min="1" max="3" step="0.05" value={zoom} onChange={e=>onChange({zoom:+e.target.value})} className="zoom-range flex-1"/>
+        <span className="text-[10px] font-medium tabular-nums text-[#8F4A61] w-7 text-right shrink-0">{zoom.toFixed(1)}×</span>
+      </label>
+      <div className="flex items-center gap-1">
+        <button type="button" title="Căn giữa lại" onClick={()=>onChange({posX:50,posY:50,zoom:1})} className="px-2 py-1 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] text-[10px] font-medium cursor-pointer">↺</button>
+        <button type="button" onClick={onDone} className="btn py-1 px-2.5 text-[11px]">Xong</button>
+      </div>
     </div>
-    <label className="flex items-center gap-1.5 flex-1 min-w-[5.5rem] px-1">
-      <span className="text-[10px] opacity-75 shrink-0">Zoom</span>
-      <input type="range" min="1" max="2" step="0.05" value={zoom} onChange={e=>onChange({zoom:+e.target.value})} className="w-full accent-[#D87D9A] h-1.5 cursor-pointer"/>
-    </label>
-    <div className="flex items-center gap-1">
-      <button type="button" title="Căn giữa lại" onClick={()=>onChange({posX:50,posY:50,zoom:1})} className="px-2 py-1 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] text-[10px] font-medium cursor-pointer">↺</button>
-      <button type="button" onClick={onDone} className="btn py-1 px-2.5 text-[11px]">Xong</button>
-    </div>
-  </div>;
+  </>;
 }
 
 const LANDS=[
@@ -899,15 +920,16 @@ function Board({pics:pProp,setPics:sProp}={}){
   const upload=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const img=new window.Image();const src=URL.createObjectURL(f);
     img.onload=()=>{const k=Math.min(1,600/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);add(c.toDataURL('image/jpeg',.8));URL.revokeObjectURL(src)};
     img.onerror=()=>setMsg('Không đọc được ảnh này, hãy thử file JPG hoặc PNG.');img.src=src};
-  const onDown=(p,e)=>{if(editId!==p.id)return;e.currentTarget.setPointerCapture(e.pointerId);dragRef.current={id:p.id,sx:e.clientX,sy:e.clientY,px:p.posX??50,py:p.posY??50}};
-  const onMove=e=>{const d=dragRef.current;if(!d)return;patchPic(d.id,{posX:Math.max(0,Math.min(100,Math.round(d.px-(e.clientX-d.sx)*0.45))),posY:Math.max(0,Math.min(100,Math.round(d.py-(e.clientY-d.sy)*0.45)))})};
+  const onDown=(p,e)=>{if(editId!==p.id)return;const img=e.currentTarget.querySelector('img');const z=p.zoom??1;let sx=220,sy=220;if(img&&img.naturalWidth&&img.clientWidth){const nr=img.naturalWidth/img.naturalHeight,br=img.clientWidth/img.clientHeight;sx=Math.max(50,(nr>br?img.clientHeight*nr:img.clientWidth)*z-img.clientWidth);sy=Math.max(50,(nr>br?img.clientHeight:img.clientWidth/nr)*z-img.clientHeight);}e.currentTarget.setPointerCapture(e.pointerId);dragRef.current={id:p.id,cx:e.clientX,cy:e.clientY,px:p.posX??50,py:p.posY??50,sx,sy}};
+  const onMove=e=>{const d=dragRef.current;if(!d)return;patchPic(d.id,{posX:Math.max(0,Math.min(100,Math.round(d.px-((e.clientX-d.cx)/d.sx)*100))),posY:Math.max(0,Math.min(100,Math.round(d.py-((e.clientY-d.cy)/d.sy)*100)))})};
   const onUp=()=>{dragRef.current=null};
   return <section className="card"><h2 className="serif text-2xl">My Vision Board ({pics.length})</h2>
     <div className="grid grid-cols-3 md:grid-cols-4 gap-2 mt-4 grid-flow-dense [&>figure:nth-child(6n+1)]:col-span-2 [&>figure:nth-child(6n+1)]:row-span-2">{pics.map(p=><figure key={p.id}
       onPointerDown={e=>onDown(p,e)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+      style={editId===p.id?{touchAction:'none'}:undefined}
       className={'relative aspect-square rounded-3xl overflow-hidden bg-white m-0 select-none '+(editId===p.id?'ring-2 ring-[#D87D9A] cursor-grab active:cursor-grabbing':'')}>
       {p.url?(bad[p.id]?<p className="p-4 text-xs h-full grid place-items-center text-center">Không hiển thị được link này. Trang Artifact chặn ảnh từ web, hãy tải ảnh từ máy.</p>
-        :<img src={p.url} alt="My Vision Board" draggable={false} style={imgStyle(p)} className="w-full h-full object-cover pointer-events-none" onError={()=>setBad(b=>({...b,[p.id]:1}))}/>)
+        :<img src={p.url} alt="My Vision Board" draggable={false} style={imgStyle(p)} className="absolute inset-0 w-full h-full object-cover pointer-events-none" onError={()=>setBad(b=>({...b,[p.id]:1}))}/>)
         :<div className="h-full grid place-content-center text-center" style={{background:p.c}}><span className="text-5xl">{p.e}</span><figcaption className="serif mt-2">{p.label}</figcaption></div>}
       <div className="absolute top-2 right-2 flex items-center gap-1 z-10">
         {p.url&&!bad[p.id]&&<button type="button" title="Chỉnh vị trí ảnh" onClick={e=>{e.stopPropagation();setEditId(editId===p.id?null:p.id)}} className={'rounded-full px-2 py-1 text-[10px] font-semibold backdrop-blur-md border transition cursor-pointer '+(editId===p.id?'bg-[#D87D9A] text-white border-[#D87D9A]':'bg-white/90 hover:bg-white text-[#5A2E35] border-[#F2CFD9]')}>✥</button>}
@@ -1009,8 +1031,8 @@ function GoalsTab({list,setList,doneIds}){
   const pick=(id,e)=>{const f=e.target.files[0];e.target.value='';if(f)shrink(f,img=>{setMsg('');patch(id,{img,posX:50,posY:50,zoom:1});if(linkId===id)setLinkId(null);},()=>setMsg('Không đọc được ảnh này, hãy thử file JPG hoặc PNG.'))};
   const openLink=(g)=>{setFrameId(null);setLinkId(g.id);setLinkVal(g.img&&/^https?:\/\//i.test(g.img)?g.img:'');setMsg('');};
   const saveLink=(id,e)=>{if(e)e.preventDefault();const u=linkVal.trim();if(!u){patch(id,{img:'',posX:50,posY:50,zoom:1});setLinkId(null);setMsg('');return;}if(!/^https?:\/\//i.test(u)){setMsg('Link ảnh cần bắt đầu bằng https:// hoặc http://');return;}patch(id,{img:u,posX:50,posY:50,zoom:1});setLinkId(null);setLinkVal('');setMsg('');};
-  const onDown=(g,e)=>{if(frameId!==g.id)return;e.currentTarget.setPointerCapture(e.pointerId);dragRef.current={id:g.id,sx:e.clientX,sy:e.clientY,px:g.posX??50,py:g.posY??50}};
-  const onMove=e=>{const d=dragRef.current;if(!d)return;patch(d.id,{posX:Math.max(0,Math.min(100,Math.round(d.px-(e.clientX-d.sx)*0.45))),posY:Math.max(0,Math.min(100,Math.round(d.py-(e.clientY-d.sy)*0.45)))})};
+  const onDown=(g,e)=>{if(frameId!==g.id)return;const img=e.currentTarget.querySelector('img');const z=g.zoom??1;let sx=220,sy=180;if(img&&img.naturalWidth&&img.clientWidth){const nr=img.naturalWidth/img.naturalHeight,br=img.clientWidth/img.clientHeight;sx=Math.max(50,(nr>br?img.clientHeight*nr:img.clientWidth)*z-img.clientWidth);sy=Math.max(50,(nr>br?img.clientHeight:img.clientWidth/nr)*z-img.clientHeight);}e.currentTarget.setPointerCapture(e.pointerId);dragRef.current={id:g.id,cx:e.clientX,cy:e.clientY,px:g.posX??50,py:g.posY??50,sx,sy}};
+  const onMove=e=>{const d=dragRef.current;if(!d)return;patch(d.id,{posX:Math.max(0,Math.min(100,Math.round(d.px-((e.clientX-d.cx)/d.sx)*100))),posY:Math.max(0,Math.min(100,Math.round(d.py-((e.clientY-d.cy)/d.sy)*100)))})};
   const onUp=()=>{dragRef.current=null};
   return <div className="grid gap-5">
     <section className="card"><h2 className="serif text-3xl">Mục tiêu lớn</h2>
@@ -1019,8 +1041,8 @@ function GoalsTab({list,setList,doneIds}){
       <p className="text-sm mt-2" role="status">{msg}</p></section>
     <div className="grid lg:grid-cols-2 gap-5">{list.map(g=>{const pct=doneIds.has(g.vid)?100:g.steps.length?Math.round(g.steps.filter(s=>s.done).length/g.steps.length*100):0;return <article key={g.id} className="card">
       <div onPointerDown={e=>onDown(g,e)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-        className={'h-40 rounded-3xl overflow-hidden relative grid place-items-center text-6xl select-none '+(frameId===g.id?'ring-2 ring-[#D87D9A] cursor-grab active:cursor-grabbing':'')} style={{background:'linear-gradient(135deg,#FFD9DE,#FFE9B8)'}}>
-        {g.img?<img src={g.img} alt={g.title} draggable={false} style={imgStyle(g)} className="w-full h-full object-cover pointer-events-none" onError={()=>setMsg('Không tải được ảnh từ link này, hãy kiểm tra lại đường dẫn.')}/>:g.e}
+        className={'h-40 rounded-3xl overflow-hidden relative grid place-items-center text-6xl select-none '+(frameId===g.id?'ring-2 ring-[#D87D9A] cursor-grab active:cursor-grabbing':'')} style={{background:'linear-gradient(135deg,#FFD9DE,#FFE9B8)',...(frameId===g.id?{touchAction:'none'}:{})}}>
+        {g.img?<img src={g.img} alt={g.title} draggable={false} style={imgStyle(g)} className="absolute inset-0 w-full h-full object-cover pointer-events-none" onError={()=>setMsg('Không tải được ảnh từ link này, hãy kiểm tra lại đường dẫn.')}/>:g.e}
         {frameId===g.id
           ?<FrameEditor posX={g.posX??50} posY={g.posY??50} zoom={g.zoom??1} onChange={u=>patch(g.id,u)} onDone={()=>setFrameId(null)}/>
           :linkId===g.id
@@ -1174,8 +1196,8 @@ function VisionTab({goals,setGoals}){
         <header className="rounded-[32px] p-8 min-h-[15rem] flex flex-col justify-end hero-soft-alt relative overflow-hidden">
           {collage.length>0&&<div className="absolute inset-0 grid grid-cols-3 grid-rows-2 gap-1.5 p-1.5 pointer-events-none opacity-45" style={{WebkitMaskImage:'linear-gradient(180deg,rgba(0,0,0,.95) 0%,rgba(0,0,0,.55) 62%,rgba(0,0,0,.22) 100%)',maskImage:'linear-gradient(180deg,rgba(0,0,0,.95) 0%,rgba(0,0,0,.55) 62%,rgba(0,0,0,.22) 100%)'}}>
             {Array.from({length:6},(_,i)=>collage[i%collage.length]).map((p,i)=>(
-              <div key={i} className="rounded-xl overflow-hidden grid place-content-center" style={{background:p.c||'#FFE8EC'}}>
-                {p.url?<img src={p.url} alt="" className="w-full h-full object-cover saturate-[.85] brightness-105"/>:<span className="text-2xl opacity-60">{p.e||'🌸'}</span>}
+              <div key={i} className="relative rounded-xl overflow-hidden grid place-content-center" style={{background:p.c||'#FFE8EC'}}>
+                {p.url?<img src={p.url} alt="" style={imgStyle(p)} className="absolute inset-0 w-full h-full object-cover saturate-[.85] brightness-105"/>:<span className="text-2xl opacity-60">{p.e||'🌸'}</span>}
               </div>
             ))}
           </div>}
@@ -1290,7 +1312,7 @@ function Dashboard({forest,setForest}){
     <section className="card text-center"><h2 className="serif text-xl mb-3">Tỷ lệ đúng hạn</h2><Ring pct={rate} sub={ok+late?'đúng hạn':'chưa có dữ liệu'}/><p className="mt-3 text-sm">Đúng hạn: <b>{ok}</b> việc. Trễ hạn: <b>{late}</b> việc.</p><p className="text-xs">Tính theo các bước của mục tiêu lớn có hạn trong năm.</p></section>
     <section className="card"><h2 className="serif text-xl">Theo lĩnh vực</h2>{AREAS.map((a,i)=>{const l=[...goals[i],...big.filter(g=>g.area===i).flatMap(g=>g.steps)],d=l.filter(x=>x.done).length;return <div key={a} className="mt-2 text-sm"><div className="flex justify-between"><span>{a}</span><b>{d}/{l.length}</b></div><div className="h-2 bg-white rounded-full overflow-hidden"><div className="h-full bg-[#D87D9A] text-white" style={{width:(l.length?d/l.length*100:0)+'%'}}/></div></div>})}</section>
     <section className="card"><h2 className="serif text-xl">Mục tiêu đã đạt</h2>{!won.length&&<p className="text-sm mt-2">Tick hết các bước của một mục tiêu ở tab Goals để thấy nó ở đây.</p>}
-      {won.map(g=><div key={g.id} className="flex items-center gap-3 bg-white rounded-2xl p-2 mt-2"><div className="w-14 h-14 shrink-0 rounded-xl overflow-hidden grid place-items-center text-2xl bg-[#FFD9DE]">{g.img?<img src={g.img} alt="" className="w-full h-full object-cover"/>:g.e}</div><div className="min-w-0"><b className="break-words">{g.title}</b><div className="text-xs">{g.at?'Xong ngày '+g.at.toLocaleDateString('vi-VN'):'Chưa ghi ngày xong'}</div></div></div>)}</section>
+      {won.map(g=><div key={g.id} className="flex items-center gap-3 bg-white rounded-2xl p-2 mt-2"><div className="relative w-14 h-14 shrink-0 rounded-xl overflow-hidden grid place-items-center text-2xl bg-[#FFD9DE]">{g.img?<img src={g.img} alt="" style={imgStyle(g)} className="absolute inset-0 w-full h-full object-cover"/>:g.e}</div><div className="min-w-0"><b className="break-words">{g.title}</b><div className="text-xs">{g.at?'Xong ngày '+g.at.toLocaleDateString('vi-VN'):'Chưa ghi ngày xong'}</div></div></div>)}</section>
     <section className="card lg:col-span-2 min-w-0"><h2 className="serif text-xl">Tần suất thói quen</h2><div className="overflow-x-auto"><table className="w-full text-sm text-center border-separate border-spacing-1">
       <thead><tr><th className="text-left">Thói quen</th>{byM.map((_,i)=><th key={i}>T{i+1}</th>)}<th>Tổng</th><th>Streak</th></tr></thead>
       <tbody>{habits.map(h=>{const d=h.days.filter(inY);return <tr key={h.id}><th className="text-left font-medium">{h.name}</th>{byM.map((_,m)=>{const n=d.filter(k=>parseK(k).getMonth()===m).length;return <td key={m} className="rounded-lg" style={{background:n?`rgba(255,122,112,${.25+n/42})`:'#fff'}}>{n}</td>})}<td>{d.length}</td><td>{longest(d)}</td></tr>})}</tbody></table></div></section>
