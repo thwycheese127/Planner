@@ -865,7 +865,7 @@ function MoodPalette({value,onPick}){
       <div className="grid grid-cols-4 text-center text-xs mt-1">{row.map(([n])=><span key={n} className={value===n?'font-bold':''}>{n}</span>)}</div></div>})}</div>;
 }
 
-function HomeTab({goals,tasks,setTasks,timer,setTimer,music}){
+function HomeTab({goals,actions,setActions,onGoAction,timer,setTimer,music}){
   const [hp]=useStore('pics',TILES);const heroPics=[hp.find(p=>p.url)||hp[0]||TILES[0],hp.filter(p=>p.url)[1]||hp[1]||TILES[1]];
   const all=goals.flat(), done=all.filter(g=>g.done).length;
   const [moods,setMoods]=useStore('moods',{});
@@ -897,8 +897,34 @@ function HomeTab({goals,tasks,setTasks,timer,setTimer,music}){
     <section className="card text-center"><h2 className="serif text-2xl mb-4">Mục tiêu năm</h2>
       <Ring pct={all.length?Math.round(done/all.length*100):0} sub={`${done}/${all.length} mục tiêu`}/>
       <p className="text-sm mt-4">Đánh dấu mục tiêu trong tab Vision.</p></section>
-    <section className="card"><h2 className="serif text-2xl mb-2">Việc hôm nay</h2>
-      <CheckList items={tasks} setItems={setTasks} placeholder="Thêm việc cần làm" empty="Chưa có việc nào. Thêm việc đầu tiên bên dưới."/></section>
+    <section className="card flex flex-col">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <h2 className="serif text-2xl">Việc hôm nay</h2>
+        <button type="button" onClick={onGoAction} className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] text-[#8F3D58] border border-[#F3D2DC] transition cursor-pointer">Action →</button>
+      </div>
+      <CheckList
+        items={(()=>{const now=new Date(),k=dayKey(now);return actions.filter(r=>onDay(r,now)).map(r=>({id:r.id,text:r.name,done:r.once?r.days.length>0:r.days.includes(k),once:r.once}))})()}
+        setItems={next=>{
+          const now=new Date(),k=dayKey(now),todayIso=iso(now);
+          const todayIds=new Set(actions.filter(r=>onDay(r,now)).map(r=>r.id));
+          const nextMap=new Map(next.map(x=>[x.id,x]));
+          const updated=actions
+            .filter(r=>!todayIds.has(r.id)||nextMap.has(r.id))
+            .map(r=>{
+              if(!todayIds.has(r.id))return r;
+              const it=nextMap.get(r.id);
+              const wasDone=r.once?r.days.length>0:r.days.includes(k);
+              if(it.done===wasDone)return r;
+              return {...r,days:it.done?(r.once?[k]:(r.days.includes(k)?r.days:[...r.days,k])):(r.once?[]:r.days.filter(d=>d!==k))};
+            });
+          const added=next.filter(x=>!todayIds.has(x.id)&&!actions.some(r=>r.id===x.id)).map(x=>({
+            id:x.id,name:x.text,once:true,due:todayIso,area:4,per:1,days:x.done?[k]:[]
+          }));
+          setActions([...updated,...added]);
+        }}
+        placeholder="Thêm việc cần làm (đồng bộ Action)"
+        empty="Chưa có việc nào hôm nay. Thêm việc đầu tiên bên dưới."/>
+    </section>
     <Pomodoro t={timer} setT={setTimer} music={music}/>
     <Garden/>
     <section className="card lg:col-span-3"><h2 className="serif text-2xl">Hôm nay của bạn mang màu gì?</h2>
@@ -1073,8 +1099,7 @@ const WD=['CN','T2','T3','T4','T5','T6','T7'];
 const iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
 const onDay=(r,x)=>!r.once||r.due===iso(x)||r.days.includes(dayKey(x));
 const vn=v=>v.split('-').reverse().join('/');
-function ActionTab({big=[],music}){
-  const [rows,setRows]=useStore('actions',initActions);
+function ActionTab({big=[],music,rows,setRows}){
   const [mode,setMode]=useState('Ngày');
   const [cur,setCur]=useState(new Date());
   const [filter,setFilter]=useState(null);
@@ -1516,6 +1541,17 @@ function App({reload}){
     if(fresh.length)setLinked([...linked,...fresh.map(x=>x.id)]);
   },[goals]);
   const [tasks,setTasks]=useStore('tasks',[]);
+  const [actions,setActions]=useStore('actions',initActions);
+  useEffect(()=>{
+    if(!tasks.length)return;
+    const now=new Date(),k=dayKey(now),todayIso=iso(now);
+    setActions(prev=>{
+      const ids=new Set(prev.map(r=>r.id));
+      const migrated=tasks.filter(t=>!ids.has(t.id)).map(t=>({id:t.id,name:t.text,once:true,due:todayIso,area:4,per:1,days:t.done?[t.at||k]:[]}));
+      return migrated.length?[...prev,...migrated]:prev;
+    });
+    setTasks([]);
+  },[tasks.length]);
   const [timer,setTimer]=useStore('timer',{end:null,left:FULL});
   const [forest,setForest]=useStore('forest',[]);
   const music=useMusicPlayer();
@@ -1529,9 +1565,9 @@ function App({reload}){
     <Backup reload={reload} onIntro={()=>{setAnimateTab(false);setTab("Home");try{window.scrollTo({top:0,behavior:"instant"})}catch{}setShowIntro(true)}}/>
     <p id="warn" role="alert" className="text-sm font-semibold"></p>
     <div key={tab} ref={el=>{if(el&&animateTab)el.querySelectorAll("header,section.card,article.card").forEach((n,i)=>n.style.setProperty("--rise-d",Math.min(i,8)*80+"ms"))}} className={animateTab?"tab-rise":""}>
-    {tab==='Home'?<HomeTab {...{goals,tasks,setTasks,timer,setTimer,music}}/>
+    {tab==='Home'?<HomeTab {...{goals,actions,setActions,timer,setTimer,music}} onGoAction={()=>goTab('Action')}/>
     :tab==='Vision'?<VisionTab {...{goals,setGoals}}/>
-    :tab==='Habits'?<HabitsTab/>:tab==='Dashboard'?<Dashboard {...{forest,setForest}}/>:tab==='Goals'?<GoalsTab list={big} setList={setBig} doneIds={new Set(goals.flat().filter(x=>x.done).map(x=>x.id))}/>:tab==='Action'?<ActionTab big={big} music={music}/>
+    :tab==='Habits'?<HabitsTab/>:tab==='Dashboard'?<Dashboard {...{forest,setForest}}/>:tab==='Goals'?<GoalsTab list={big} setList={setBig} doneIds={new Set(goals.flat().filter(x=>x.done).map(x=>x.id))}/>:tab==='Action'?<ActionTab big={big} music={music} rows={actions} setRows={setActions}/>
     :<div className="card text-center !py-20"><Flower2 className="mx-auto text-[#FBBF24]" size={48}/><h2 className="serif text-3xl mt-3">{tab}</h2><p>Đang cập nhật</p></div>}
     </div>
   </div></>;
