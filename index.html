@@ -1116,6 +1116,13 @@ function GoalsTab({list,setList,doneIds}){
   const [fStatus,setFStatus]=useState('all');
   const [fQuarter,setFQuarter]=useState('all');
   const [heroIdx,setHeroIdx]=useState(0);
+  const [sortBy,setSortBy]=useStore('goalsSort','manual');
+  const flipHero=dir=>{if(list.length<2)return;setHeroIdx(i=>i+dir);};
+  const moveGoal=(id,dir)=>setList(l=>{
+    const idx=l.findIndex(x=>x.id===id);const to=idx+dir;
+    if(idx<0||to<0||to>=l.length)return l;
+    const copy=[...l];const [it]=copy.splice(idx,1);copy.splice(to,0,it);return copy;
+  });
   const [showAdd,setShowAdd]=useState(false);
   const [newTitle,setNewTitle]=useState('');
   const [newArea,setNewArea]=useState(0);
@@ -1183,6 +1190,13 @@ function GoalsTab({list,setList,doneIds}){
     return true;
   });
 
+  const pctOf=g=>doneIds.has(g.vid)?100:g.steps.length?Math.round(g.steps.filter(s=>s.done).length/g.steps.length*100):0;
+  const sorted=[...filtered];
+  if(sortBy==='photo')sorted.sort((a,b)=>(b.img?1:0)-(a.img?1:0));
+  else if(sortBy==='due')sorted.sort((a,b)=>(a.due||'9999-99-99').localeCompare(b.due||'9999-99-99'));
+  else if(sortBy==='pctDesc')sorted.sort((a,b)=>pctOf(b)-pctOf(a));
+  else if(sortBy==='pctAsc')sorted.sort((a,b)=>pctOf(a)-pctOf(b));
+  else if(sortBy==='alpha')sorted.sort((a,b)=>a.title.localeCompare(b.title,'vi'));
   const safeHero=list.length?((heroIdx%list.length)+list.length)%list.length:0;
   const featured=list[safeHero];
   const fSteps=filtered.flatMap(g=>g.steps);
@@ -1195,9 +1209,11 @@ function GoalsTab({list,setList,doneIds}){
       style={{background:'linear-gradient(135deg,#FFE4EC 0%,#FCEAE0 55%,#FDE4EE 100%)',...(frameId===g.id?{touchAction:'none'}:{})}}>
       {g.img?<img src={g.img} alt={g.title} draggable={false} style={imgStyle(g)} className="absolute inset-0 w-full h-full object-cover pointer-events-none" onError={()=>setMsg('Không tải được ảnh từ link này, hãy kiểm tra lại đường dẫn.')}/>:<span className="drop-shadow-sm">{g.e||'🌷'}</span>}
       {frameId!==g.id&&linkId!==g.id&&(
-        <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 max-w-[90%] truncate px-3.5 py-1 rounded-full bg-white/92 backdrop-blur-md text-[10px] font-bold tracking-[.08em] uppercase text-[#6D3D4E] shadow-sm border border-[#F5DCE4] pointer-events-none group-hover:opacity-0 transition-opacity duration-200">
-          {AREAS[g.area??0]}
-        </span>
+        <div className="absolute inset-x-2 bottom-2.5 flex justify-center pointer-events-none group-hover:opacity-0 transition-opacity duration-200">
+          <span className="max-w-full truncate px-2.5 py-[3px] rounded-full text-[9px] leading-none font-bold tracking-[.08em] uppercase" style={{background:'rgba(255,250,252,.95)',border:'1px solid #C97D96',color:'#4A252B',boxShadow:'0 2px 6px rgba(74,37,43,.15)'}}>
+            {AREAS[g.area??0]}
+          </span>
+        </div>
       )}
       {frameId===g.id
         ?<FrameEditor posX={g.posX??50} posY={g.posY??50} zoom={g.zoom??1} onChange={u=>patch(g.id,u)} onDone={()=>setFrameId(null)}/>
@@ -1208,8 +1224,8 @@ function GoalsTab({list,setList,doneIds}){
           <button type="button" aria-label="Đóng" onClick={()=>setLinkId(null)} className="w-6 h-6 rounded-full grid place-items-center text-[#8B5C6A] hover:bg-[#FFF0F4] shrink-0"><X size={14}/></button>
         </form>
         :<div className="absolute bottom-2 inset-x-2 z-10 flex flex-wrap items-center justify-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
-          {g.img&&<button type="button" onClick={()=>{setLinkId(null);setFrameId(g.id)}} className="bg-white/92 hover:bg-white backdrop-blur-md text-[#6E3B49] border border-[#F2CFD9] rounded-full px-2 py-1 text-[10.5px] font-medium shadow-sm transition cursor-pointer">✥ Khung</button>}
-          <button type="button" onClick={()=>openLink(g)} className="bg-white/92 hover:bg-white backdrop-blur-md text-[#6E3B49] border border-[#F2CFD9] rounded-full px-2 py-1 text-[10.5px] font-medium shadow-sm transition cursor-pointer">Link</button>
+          {g.img&&<button type="button" onClick={()=>{setLinkId(null);setFrameId(g.id)}} className="bg-white/95 hover:bg-white backdrop-blur-md text-[#6E3B49] border border-[#F2CFD9] rounded-full px-2 py-1 text-[10.5px] font-medium shadow-sm transition cursor-pointer">✥ Khung</button>}
+          <button type="button" onClick={()=>openLink(g)} className="bg-white/95 hover:bg-white backdrop-blur-md text-[#6E3B49] border border-[#F2CFD9] rounded-full px-2 py-1 text-[10.5px] font-medium shadow-sm transition cursor-pointer">Link</button>
           <label className="bg-[#D87D9A] hover:bg-[#C96E8D] text-white rounded-full px-2.5 py-1 text-[10.5px] font-medium shadow-sm transition cursor-pointer inline-flex items-center gap-1"><Upload size={11}/>Ảnh<input type="file" accept="image/*" className="sr-only" onChange={e=>pick(g.id,e)}/></label>
         </div>}
     </div>
@@ -1222,7 +1238,13 @@ function GoalsTab({list,setList,doneIds}){
         <div>
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className={'font-medium '+(done?'text-[#3C7B52]':'text-[#9B6B7A]')}>{done?'Đã đạt':'Đang làm'}</span>
-            <span className="tabular-nums text-[#8F6572]">{shortDate(g.due)}</span>
+            <div className="flex items-center gap-1.5">
+              {sortBy==='manual'&&<>
+                <button type="button" title="Đưa lên trên" onClick={()=>moveGoal(g.id,-1)} className="w-5 h-5 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] text-[#8F3D58] grid place-items-center text-[10px] cursor-pointer">↑</button>
+                <button type="button" title="Đưa xuống dưới" onClick={()=>moveGoal(g.id,1)} className="w-5 h-5 rounded-full bg-[#FFF0F4] hover:bg-[#FCE1E9] text-[#8F3D58] grid place-items-center text-[10px] cursor-pointer">↓</button>
+              </>}
+              <SoftDate ariaLabel="Đổi hạn hoàn thành" clearable={false} value={g.due||'2027-12-31'} onChange={v=>v&&patch(g.id,{due:v})} className="!px-2 !py-0.5 !text-[11px] !bg-[#FFF5F8] hover:!bg-[#FCE6EE] !border-[#F0D5DE] text-[#7D4D5B]"/>
+            </div>
           </div>
           <h3 className="serif italic text-[1.45rem] leading-[1.2] text-[#4A252B] mt-1.5 break-words">{g.title}</h3>
           {editNote===g.id
@@ -1293,19 +1315,9 @@ function GoalsTab({list,setList,doneIds}){
     {/* HERO: Spiral Notebook + Hành trình năm nay */}
     <div className="grid lg:grid-cols-[1.35fr_1fr] gap-4">
       <section className="relative rounded-[28px] p-2.5 bg-white/60 backdrop-blur-md border border-white/90 shadow-[0_12px_34px_rgba(160,72,102,.10)]">
-        <div className="relative grid sm:grid-cols-[1fr_1.15fr] rounded-[22px] border border-[#EBCAD6]/80 overflow-hidden min-h-[12.5rem]"
-          style={{background:'linear-gradient(90deg,#FFF8FA 0%,#FFF2F6 46%,#F7E2EA 50%,#FFF6F9 54%,#FFFDFD 100%)'}}>
-          {/* Spiral coils */}
-          <div aria-hidden="true" className="hidden sm:flex flex-col justify-evenly items-center absolute top-3 bottom-3 left-[46.5%] -translate-x-1/2 z-10 pointer-events-none">
-            {Array.from({length:7}).map((_,i)=>(
-              <div key={i} className="flex items-center gap-[1px]">
-                <span className="w-2.5 h-2 rounded-full bg-[#F2DCE4] border border-[#DDB8C6] shadow-inner"/>
-                <span className="w-4 h-[5px] -mx-1.5 rounded-full bg-gradient-to-b from-white via-[#D8B4C2] to-[#B78899] shadow-sm z-10"/>
-                <span className="w-2.5 h-2 rounded-full bg-[#F2DCE4] border border-[#DDB8C6] shadow-inner"/>
-              </div>
-            ))}
-          </div>
-          {/* Left Page */}
+        <div className="relative grid sm:grid-cols-[0.95fr_1.2fr] rounded-[22px] border border-[#EBCAD6]/80 overflow-hidden min-h-[12.5rem]"
+          style={{background:'linear-gradient(125deg,#FFF8FA 0%,#FFF0F5 55%,#FFFBF7 100%)'}}>
+          {/* Left Panel */}
           <div className="p-5 sm:p-6 flex flex-col justify-between">
             <div>
               <div className="text-[10px] font-bold tracking-[.18em] uppercase text-[#A06F7F]">My Year / 2027</div>
@@ -1319,22 +1331,37 @@ function GoalsTab({list,setList,doneIds}){
               </button>
             </div>
           </div>
-          {/* Right Page: Featured Goal Carousel */}
-          <div className="p-4 sm:p-5 sm:pl-8 flex flex-col items-center justify-center text-center border-t sm:border-t-0 border-[#F2DCE4]/80">
-            {featured?(
+          {/* Right Panel: Smooth Horizontal Filmstrip Reel */}
+          <div className="p-4 sm:p-5 flex flex-col items-center justify-center text-center border-t sm:border-t-0 sm:border-l border-[#F2DCE4]/80 min-w-0">
+            {list.length>0?(
               <>
-                <div className="relative w-full max-w-[14rem] aspect-[16/9] rounded-2xl overflow-hidden shadow-[0_6px_18px_rgba(143,61,88,.12)] border border-white grid place-items-center text-4xl"
-                  style={{background:'linear-gradient(135deg,#FFE4EC,#FCECE2)'}}>
-                  {featured.img?<img src={featured.img} alt={featured.title} style={imgStyle(featured)} className="absolute inset-0 w-full h-full object-cover"/>:featured.e||'🌷'}
-                  <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 max-w-[92%] truncate px-2.5 py-0.5 rounded-full bg-white/92 text-[9px] font-bold tracking-[.08em] uppercase text-[#6D3D4E] shadow-sm">
-                    {AREAS[featured.area??0]}
-                  </span>
+                <div onClick={()=>flipHero(1)} title="Chạm để cuộn tới mục tiêu tiếp theo"
+                  className="w-full max-w-[15rem] overflow-hidden rounded-[20px] p-1.5 shadow-[0_6px_18px_rgba(143,61,88,.12)] border border-[#E8C5D2] cursor-pointer"
+                  style={{background:'linear-gradient(180deg,#F9E7EE 0%,#FFF6F9 14%,#FFF6F9 86%,#F9E7EE 100%)'}}>
+                  {/* Filmstrip track */}
+                  <div className="w-full overflow-hidden rounded-2xl">
+                    <div className="flex" style={{transform:`translateX(-${safeHero*100}%)`,transition:'transform .52s cubic-bezier(.22,.82,.26,1)'}}>
+                      {list.map(it=>(
+                        <div key={it.id} className="w-full shrink-0">
+                          <div className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden flex items-center justify-center text-4xl"
+                            style={{background:'linear-gradient(135deg,#FFE4EC,#FCECE2)'}}>
+                            {it.img?<img src={it.img} alt={it.title} style={imgStyle(it)} className="absolute inset-0 w-full h-full object-cover"/>:(it.e||'🌷')}
+                            <div className="absolute inset-x-2 bottom-2 z-10 flex justify-center pointer-events-none">
+                              <span className="max-w-full truncate px-2.5 py-[3px] rounded-full text-[8.5px] leading-none font-bold tracking-[.08em] uppercase" style={{background:'rgba(255,250,252,.95)',border:'1px solid #C97D96',color:'#4A252B',boxShadow:'0 2px 6px rgba(74,37,43,.18)'}}>
+                                {AREAS[it.area??0]}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-                <b className="serif italic font-normal text-base text-[#4A252B] mt-2.5 line-clamp-1 max-w-[14rem]">{featured.title}</b>
+                <b className="serif italic font-normal text-base text-[#4A252B] mt-2.5 line-clamp-1 max-w-[15rem]">{featured.title}</b>
                 <div className="flex items-center gap-3 mt-1.5 text-[11px] text-[#8E6170] tabular-nums">
-                  <button type="button" aria-label="Mục tiêu trước" onClick={()=>setHeroIdx(i=>i-1)} className="w-5 h-5 rounded-full hover:bg-white/90 grid place-items-center cursor-pointer">‹</button>
+                  <button type="button" aria-label="Cuộn mục tiêu trước" onClick={()=>flipHero(-1)} className="w-6 h-6 rounded-full bg-white/75 hover:bg-white shadow-sm border border-[#F2D9E2] grid place-items-center cursor-pointer">‹</button>
                   <span>{String(safeHero+1).padStart(2,'0')} / {String(list.length).padStart(2,'0')}</span>
-                  <button type="button" aria-label="Mục tiêu sau" onClick={()=>setHeroIdx(i=>i+1)} className="w-5 h-5 rounded-full hover:bg-white/90 grid place-items-center cursor-pointer">›</button>
+                  <button type="button" aria-label="Cuộn mục tiêu sau" onClick={()=>flipHero(1)} className="w-6 h-6 rounded-full bg-white/75 hover:bg-white shadow-sm border border-[#F2D9E2] grid place-items-center cursor-pointer">›</button>
                 </div>
               </>
             ):<p className="text-xs text-[#9E7080] italic">Thêm mục tiêu đầu tiên nhé!</p>}
@@ -1402,6 +1429,7 @@ function GoalsTab({list,setList,doneIds}){
           <SoftSelect ariaLabel="Lọc lĩnh vực" className="px-3 py-1.5 text-xs" value={fArea} onChange={setFArea} options={[{value:'all',label:'Tất cả lĩnh vực'},...AREAS.map((a,i)=>({value:String(i),label:a}))]}/>
           <SoftSelect ariaLabel="Lọc trạng thái" className="px-3 py-1.5 text-xs" value={fStatus} onChange={setFStatus} options={[{value:'all',label:'Trạng thái'},{value:'doing',label:'Đang làm'},{value:'done',label:'Đã đạt'}]}/>
           <SoftSelect ariaLabel="Lọc thời gian" className="px-3 py-1.5 text-xs" value={fQuarter} onChange={setFQuarter} options={[{value:'all',label:'Cả năm'},{value:'1',label:'Quý 1'},{value:'2',label:'Quý 2'},{value:'3',label:'Quý 3'},{value:'4',label:'Quý 4'}]}/>
+          <SoftSelect ariaLabel="Sắp xếp mục tiêu" className="px-3 py-1.5 text-xs" value={sortBy} onChange={setSortBy} options={[{value:'manual',label:'Thứ tự riêng'},{value:'photo',label:'Có ảnh trước'},{value:'due',label:'Hạn gần nhất'},{value:'pctDesc',label:'Tiến độ cao → thấp'},{value:'pctAsc',label:'Tiến độ thấp → cao'},{value:'alpha',label:'Tên A → Z'}]}/>
         </div>
       </div>
       <div className="flex items-center justify-between text-[11px] text-[#8E6170] mt-2 px-1">
@@ -1415,7 +1443,7 @@ function GoalsTab({list,setList,doneIds}){
     {view==='goals'&&(
       <div className="grid gap-4">
         {filtered.length===0&&<div className="card text-center py-10 text-sm text-[#8E6170]">Chưa có mục tiêu nào khớp bộ lọc.</div>}
-        {filtered.map((g,i)=>{
+        {sorted.map((g,i)=>{
           const done=isDone(g);
           const doneCnt=g.steps.filter(s=>s.done).length;
           const pct=doneIds.has(g.vid)?100:g.steps.length?Math.round(doneCnt/g.steps.length*100):0;
@@ -1451,7 +1479,7 @@ function GoalsTab({list,setList,doneIds}){
               <span className={'flex-1 min-w-[10rem] break-words '+(s.done?'line-through text-[#9E7C87]':'text-[#4A252B]')}>{s.text}</span>
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#FCEBF0] text-[#8F3D58] font-medium truncate max-w-[12rem]">{g.title}</span>
               <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-white border border-[#F2D9E2] text-[#7D4D5B]">{AREAS[g.area??0]}</span>
-              <span className="text-[11px] tabular-nums text-[#8E6170]">{shortDate(s.at||g.due)}</span>
+              <SoftDate ariaLabel="Đổi hạn mục tiêu" clearable={false} value={g.due||'2027-12-31'} onChange={v=>v&&patch(g.id,{due:v})} className="!px-2 !py-0.5 !text-[10.5px] !bg-[#FFF5F8] hover:!bg-[#FCE6EE] !border-[#F0D5DE] text-[#7D4D5B] shrink-0"/>
             </div>
           ))}
         </div>
@@ -1481,7 +1509,7 @@ function GoalsTab({list,setList,doneIds}){
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
                             <b className="serif italic font-normal text-base text-[#4A252B] truncate">{g.title}</b>
-                            <span className="text-[10.5px] tabular-nums text-[#8E6170] shrink-0">{shortDate(g.due)}</span>
+                            <SoftDate ariaLabel="Đổi hạn hoàn thành" clearable={false} value={g.due||'2027-12-31'} onChange={v=>v&&patch(g.id,{due:v})} className="!px-2 !py-0.5 !text-[10.5px] !bg-[#FFF5F8] hover:!bg-[#FCE6EE] !border-[#F0D5DE] text-[#7D4D5B] shrink-0"/>
                           </div>
                           <div className="flex items-center gap-2 mt-1">
                             <div className="h-1.5 flex-1 bg-[#F7E5EC] rounded-full overflow-hidden"><div className="h-full bg-[#D87D9A] rounded-full" style={{width:p+'%'}}/></div>
@@ -1986,7 +2014,7 @@ function App({reload}){
       if(out.some(g=>g.vid===x.id))return out;
       const same=out.find(g=>!g.vid&&g.title===x.text);
       return same?out.map(g=>g===same?{...g,vid:x.id}:g):[{id:'v'+x.id,vid:x.id,title:x.text,area:x.area,due:'2027-12-31',e:'🌷',steps:[]},...out];
-    },l.filter(g=>!g.vid||ids.has(g.vid)||g.steps.length||g.img)));
+    },l.filter(g=>!g.vid||ids.has(g.vid))));
     if(fresh.length)setLinked([...linked,...fresh.map(x=>x.id)]);
   },[goals]);
   const [tasks,setTasks]=useStore('tasks',[]);
