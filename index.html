@@ -106,7 +106,7 @@ button:focus-visible,.inp:focus-visible{outline:2px solid #4A252B;outline-offset
 <div id="root"></div>
 <script type="text/babel" data-presets="react">
 const {useState,useEffect,useRef}=React;
-const {Home,Image,Target,CheckSquare,Flower2,BarChart3,Plus,X,Play,Pause,RotateCcw,Upload,Sparkles}=LucideReact;
+const {Home,Image,Target,CheckSquare,Flower2,BarChart3,Wallet,Plus,X,Play,Pause,RotateCcw,Upload,Sparkles}=LucideReact;
 
 function useStore(key,init){
   const [v,set]=useState(()=>{try{const s=localStorage.getItem('peony27:'+key);return s?JSON.parse(s):init}catch{return init}});
@@ -1788,13 +1788,25 @@ function WeekList({rows,setRows,cols,toggle,big=[]}){
       <div className="grid grid-cols-7 gap-1 sm:gap-2 mt-2">{cols.map(x=>{const k=dayKey(x);return <label key={k} className="flex flex-col sm:flex-row items-center justify-center gap-1 text-xs py-1 cursor-pointer"><span className={r.days.includes(k)?'line-through':''}>{WD[x.getDay()]}</span><input type="checkbox" className="w-5 h-5 accent-[#D87D9A]" checked={r.days.includes(k)} onChange={()=>toggle(r.id,k)}/></label>})}</div></div>})}</div>;
 }
 
-function VisionTab({goals,setGoals,areas,setAreas}){
+function VisionTab({goals,setGoals,areas,setAreas,sub,setSub,goalsContent}){
   const [letter,setLetter]=useStore('letter','');
   const [pics,setPics]=useStore('pics',TILES);
   const all=goals.flat(),done=all.filter(g=>g.done).length;
   const realPics=pics.filter(p=>p&&p.url);
   const collage=(realPics.length?realPics:pics).slice(0,6);
+  const pillBar=<div className="flex justify-center">
+    <div className="nav-glass p-1.5 inline-flex gap-1.5" role="tablist" aria-label="Chế độ xem Vision">
+      {[['board','Vision Board'],['goals','Mục tiêu năm']].map(([k,lbl])=>(
+        <button key={k} type="button" role="tab" aria-selected={sub===k} onClick={()=>setSub(k)}
+          className={'px-5 py-2 rounded-full text-sm sm:text-base font-semibold transition-all whitespace-nowrap '+(sub===k?'bg-[#D87D9A] text-white shadow-sm':'text-[#4A252B] hover:bg-white/60')}>
+          {lbl}
+        </button>
+      ))}
+    </div>
+  </div>;
+  if(sub==='goals')return <div className="grid gap-5">{pillBar}{goalsContent}</div>;
   return <div className="grid gap-5">
+    {pillBar}
     <div className="grid lg:grid-cols-5 gap-5 items-start">
       <div className="lg:col-span-2 grid gap-5">
         <header className="rounded-[32px] p-8 min-h-[15rem] flex flex-col justify-end hero-soft-alt relative overflow-hidden">
@@ -1893,7 +1905,7 @@ function HabitsTab(){
       <textarea aria-label="Ghi chú tâm trạng" rows="3" maxLength="200" placeholder="Ghi chú ngắn cho hôm nay" className="w-full mt-3 bg-white rounded-2xl p-3" value={notes[today]||''} onChange={e=>setNotes({...notes,[today]:e.target.value})}/></section></div>;
 }
 
-function Dashboard({forest,setForest,onGoGoals,areas=AREAS}){
+function Dashboard({forest,setForest,onGoGoals,onGoFinance,finTx=[],finPlans={},finExpCats=EXP_CATS,finIncCats=INC_CATS,areas=AREAS}){
   const [habits]=useStore('habits',initHabits),[actions]=useStore('actions',initActions),[tasks]=useStore('tasks',[]);
   const [goals]=useStore('goals',initGoals),[big]=useStore('bigGoals',initBig),[moods]=useStore('moods',{});
   const [year,setYear]=useState(new Date().getFullYear());
@@ -1966,12 +1978,13 @@ function Dashboard({forest,setForest,onGoGoals,areas=AREAS}){
     <section className="card min-w-0"><h2 className="serif text-xl">Một năm của mình</h2><div className="overflow-x-auto mt-2">{byM.map((_,m)=><div key={m} className="flex gap-1 mb-1 items-center min-w-max"><span className="w-8 text-xs">T{m+1}</span>{Array.from({length:new Date(year,m+1,0).getDate()},(_,i)=>{const x=moodOf(moods[dayKey(new Date(year,m,i+1))]);return <i key={i} title={(i+1)+'/'+(m+1)+(x?': '+x[2]:'')} className="w-3 h-3 rounded-full border border-[#ffd3d0]" style={{background:x?x[1]:'#fff'}}/>})}</div>)}</div>
       <div className="flex flex-wrap gap-3 text-xs mt-2">{MOODS.map(([n,c,f])=><span key={n} className="flex items-center gap-1"><i className="w-3 h-3 rounded-full" style={{background:c}}/>{f}</span>)}</div></section>
     <Cabinet habits={habits}/>
-    <Discipline {...{forest,setForest}}/></div>;
+    <Discipline {...{forest,setForest}}/>
+    <div className="lg:col-span-3 min-w-0"><FinanceSummary txs={finTx} plans={finPlans} expCats={finExpCats} incCats={finIncCats} onGoFinance={onGoFinance} compact/></div></div>;
 }
 
 const isList=(a,f)=>Array.isArray(a)&&a.every(x=>x&&typeof x==='object'&&(!f||Array.isArray(x[f])));
 const isMap=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
-const SHAPE={land:v=>typeof v==='number',forest:v=>isList(v),moodPos:isMap,linked:v=>Array.isArray(v),habits:v=>isList(v,'days'),actions:v=>isList(v,'days'),tasks:v=>isList(v),bigGoals:v=>isList(v,'steps'),pics:v=>isList(v),goals:v=>Array.isArray(v)&&v.length===10&&v.every(x=>isList(x)),moods:isMap,moodNotes:isMap,timer:isMap,letter:v=>typeof v==='string',tab:v=>typeof v==='string'};
+const SHAPE={land:v=>typeof v==='number',forest:v=>isList(v),moodPos:isMap,linked:v=>Array.isArray(v),habits:v=>isList(v,'days'),actions:v=>isList(v,'days'),tasks:v=>isList(v),bigGoals:v=>isList(v,'steps'),pics:v=>isList(v),goals:v=>Array.isArray(v)&&v.length===10&&v.every(x=>isList(x)),moods:isMap,moodNotes:isMap,timer:isMap,letter:v=>typeof v==='string',tab:v=>typeof v==='string',visionSub:v=>typeof v==='string',finTx:v=>isList(v),finBudget:v=>typeof v==='number',finSavBase:v=>typeof v==='number',finSavGoal:v=>typeof v==='number',finFixed:v=>isList(v),finPlans:isMap,finExpCats:v=>Array.isArray(v),finIncCats:v=>Array.isArray(v)};
 const ourKeys=()=>Object.keys(localStorage).filter(k=>k.startsWith('peony27:'));
 
 const INTRO_WORDS=[
@@ -2141,11 +2154,819 @@ function Backup({reload,onIntro}){
     {pending&&<div className="card mt-2 flex flex-wrap items-center gap-2"><span className="flex-1">Khôi phục sẽ thay toàn bộ dữ liệu hiện tại bằng dữ liệu trong file.</span><button className="btn" onClick={restore}>Khôi phục</button><button className="bg-white rounded-full px-4 py-2" onClick={()=>setPending(null)}>Hủy</button></div>}
     <p role="alert">{msg}</p></div>;
 }
+
+const EXP_CATS=['🍜 Ăn uống','🚗 Di chuyển','🏠 Nhà cửa','🛍️ Mua sắm','📚 Học tập','💊 Sức khỏe','🎀 Giải trí','🌷 Tiết kiệm','✨ Khác'];
+const EXP_NON_SAVING=EXP_CATS.filter(c=>c!=='🌷 Tiết kiệm');
+const INC_CATS=['💼 Lương','📖 Gia sư / Freelance','🎁 Thưởng & Quà','💸 Thu nhập khác'];
+const SAVING_CAT='🌷 Tiết kiệm';
+const CAT_COLORS=['#D87D9A','#E89AB0','#F0B6A2','#C98BA6','#E3A97B','#8FB89D','#9BB2D6','#F29BB5','#C5A3B8'];
+
+const fmtVND=n=>{const v=Math.round(Number(n)||0);return v.toLocaleString('vi-VN')+'đ';};
+const fmtShortK=n=>{
+  const v=Math.round(Number(n)||0);
+  if(Math.abs(v)>=1000000){const m=v/1000000;return (Number.isInteger(m)?m:m.toFixed(1).replace(/\.0$/,''))+'tr';}
+  if(Math.abs(v)>=1000)return Math.round(v/1000)+'k';
+  return v+'đ';
+};
+const parseFinK=raw=>{
+  const s=String(raw??'').replace(/\s/g,'').replace(/,/g,'.');
+  if(!s)return 0;
+  const n=Number(s);
+  return isFinite(n)&&n>0?Math.round(n*1000):0;
+};
+const toKStr=vnd=>{
+  const v=Number(vnd)||0;
+  if(!v)return '';
+  const k=v/1000;
+  return Number.isInteger(k)?String(k):String(Number(k.toFixed(2)));
+};
+const todayIsoStr=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+const fmtDateVN=isoD=>{if(!isoD||isoD.length<10)return '';const [y,m,d]=isoD.split('-');return `${d}/${m}/${y}`;};
+const isoFromDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const parseIsoDate=s=>{if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);};
+
+function KInput({value,onChange,placeholder='0',ariaLabel,className='',compact=false}){
+  const num=parseFinK(value);
+  return <div className="grid gap-1">
+    <div className="relative flex items-center">
+      <input type="number" min="0" step="any" inputMode="decimal" aria-label={ariaLabel}
+        placeholder={placeholder} value={value} onChange={e=>onChange(e.target.value)}
+        className={'inp w-full '+(compact?'!py-1.5 !pl-3 !pr-11 text-xs sm:text-sm':'!pr-16')+' '+className}/>
+      <span className="pointer-events-none absolute right-3 text-xs font-semibold text-[#A06B7A] select-none">.000đ</span>
+    </div>
+    {!compact&&value!==''&&num>0&&<span className="text-[11px] text-[#8F3D58] font-medium pl-3">= {fmtVND(num)}</span>}
+  </div>;
+}
+
+function getPeriodRange(mode,fromD,toD){
+  const now=new Date();
+  if(mode==='week'){
+    const day=(now.getDay()+6)%7;
+    const s=new Date(now.getFullYear(),now.getMonth(),now.getDate()-day);
+    const e=new Date(s.getFullYear(),s.getMonth(),s.getDate()+6);
+    return {start:isoFromDate(s),end:isoFromDate(e),label:`Tuần ${fmtDateVN(isoFromDate(s)).slice(0,5)} – ${fmtDateVN(isoFromDate(e)).slice(0,5)}`,mult:7/30};
+  }
+  if(mode==='month'){
+    const s=new Date(now.getFullYear(),now.getMonth(),1);
+    const e=new Date(now.getFullYear(),now.getMonth()+1,0);
+    return {start:isoFromDate(s),end:isoFromDate(e),label:`Tháng ${now.getMonth()+1}/${now.getFullYear()}`,mult:1};
+  }
+  if(mode==='quarter'){
+    const q=Math.floor(now.getMonth()/3);
+    const s=new Date(now.getFullYear(),q*3,1);
+    const e=new Date(now.getFullYear(),q*3+3,0);
+    return {start:isoFromDate(s),end:isoFromDate(e),label:`Quý ${q+1}/${now.getFullYear()}`,mult:3};
+  }
+  if(mode==='year'){
+    const s=new Date(now.getFullYear(),0,1);
+    const e=new Date(now.getFullYear(),11,31);
+    return {start:isoFromDate(s),end:isoFromDate(e),label:`Năm ${now.getFullYear()}`,mult:12};
+  }
+  const sd=parseIsoDate(fromD)||new Date(now.getFullYear(),now.getMonth(),1);
+  const ed=parseIsoDate(toD)||now;
+  const a=sd<=ed?sd:ed,b=sd<=ed?ed:sd;
+  const days=Math.max(1,Math.round((b-a)/86400000)+1);
+  return {start:isoFromDate(a),end:isoFromDate(b),label:`${fmtDateVN(isoFromDate(a))} – ${fmtDateVN(isoFromDate(b))} (${days} ngày)`,mult:days/30};
+}
+
+function FinanceSummary({txs,plans,expCats=EXP_CATS,incCats=INC_CATS,onGoDashboard=null,onGoFinance=null,compact=false}){
+  const now=new Date();
+  const [period,setPeriod]=useState('month'); // week | month | quarter | year | custom
+  const [fromDate,setFromDate]=useState(isoFromDate(new Date(now.getFullYear(),now.getMonth(),1)));
+  const [toDate,setToDate]=useState(todayIsoStr());
+
+  const range=getPeriodRange(period,fromDate,toDate);
+  const list=txs.filter(t=>{const d=t.date||'';return d>=range.start&&d<=range.end;});
+
+  const actInc=list.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const actExp=list.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const actSav=list.filter(t=>t.type==='expense'&&t.cat===SAVING_CAT).reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const actNet=actInc-actExp;
+
+  const allIncCats=Array.from(new Set([...incCats,...list.filter(t=>t.type==='income'&&t.cat).map(t=>t.cat)]));
+  const allExpCats=Array.from(new Set([SAVING_CAT,...expCats,...list.filter(t=>t.type==='expense'&&t.cat).map(t=>t.cat)]));
+  const planInc=Math.round(allIncCats.reduce((s,c)=>s+(Number(plans[c])||0),0)*range.mult);
+  const planExp=Math.round(allExpCats.reduce((s,c)=>s+(Number(plans[c])||0),0)*range.mult);
+  const planSav=Math.round((Number(plans[SAVING_CAT])||0)*range.mult);
+
+  // Build time buckets for comparison bar chart
+  const buckets=[];
+  if(period==='week'){
+    const s=parseIsoDate(range.start);
+    const wd=['T2','T3','T4','T5','T6','T7','CN'];
+    for(let i=0;i<7;i++){
+      const d=new Date(s.getFullYear(),s.getMonth(),s.getDate()+i);
+      const k=isoFromDate(d);
+      const sub=list.filter(t=>t.date===k);
+      buckets.push({
+        label:wd[i],
+        inc:sub.filter(t=>t.type==='income').reduce((a,b)=>a+(Number(b.amount)||0),0),
+        exp:sub.filter(t=>t.type==='expense').reduce((a,b)=>a+(Number(b.amount)||0),0),
+        sav:sub.filter(t=>t.type==='expense'&&t.cat===SAVING_CAT).reduce((a,b)=>a+(Number(b.amount)||0),0)
+      });
+    }
+  }else if(period==='month'){
+    const s=parseIsoDate(range.start);
+    const dim=new Date(s.getFullYear(),s.getMonth()+1,0).getDate();
+    for(let w=0;w<Math.ceil(dim/7);w++){
+      const d1=w*7+1,d2=Math.min(dim,(w+1)*7);
+      const k1=isoFromDate(new Date(s.getFullYear(),s.getMonth(),d1));
+      const k2=isoFromDate(new Date(s.getFullYear(),s.getMonth(),d2));
+      const sub=list.filter(t=>t.date>=k1&&t.date<=k2);
+      buckets.push({
+        label:`${d1}-${d2}`,
+        inc:sub.filter(t=>t.type==='income').reduce((a,b)=>a+(Number(b.amount)||0),0),
+        exp:sub.filter(t=>t.type==='expense').reduce((a,b)=>a+(Number(b.amount)||0),0),
+        sav:sub.filter(t=>t.type==='expense'&&t.cat===SAVING_CAT).reduce((a,b)=>a+(Number(b.amount)||0),0)
+      });
+    }
+  }else if(period==='quarter'){
+    const s=parseIsoDate(range.start);
+    for(let i=0;i<3;i++){
+      const m=s.getMonth()+i;
+      const prefix=`${s.getFullYear()}-${String(m+1).padStart(2,'0')}`;
+      const sub=list.filter(t=>(t.date||'').slice(0,7)===prefix);
+      buckets.push({
+        label:`T${m+1}`,
+        inc:sub.filter(t=>t.type==='income').reduce((a,b)=>a+(Number(b.amount)||0),0),
+        exp:sub.filter(t=>t.type==='expense').reduce((a,b)=>a+(Number(b.amount)||0),0),
+        sav:sub.filter(t=>t.type==='expense'&&t.cat===SAVING_CAT).reduce((a,b)=>a+(Number(b.amount)||0),0)
+      });
+    }
+  }else if(period==='year'){
+    const y=parseIsoDate(range.start).getFullYear();
+    for(let m=0;m<12;m++){
+      const prefix=`${y}-${String(m+1).padStart(2,'0')}`;
+      const sub=list.filter(t=>(t.date||'').slice(0,7)===prefix);
+      buckets.push({
+        label:`T${m+1}`,
+        inc:sub.filter(t=>t.type==='income').reduce((a,b)=>a+(Number(b.amount)||0),0),
+        exp:sub.filter(t=>t.type==='expense').reduce((a,b)=>a+(Number(b.amount)||0),0),
+        sav:sub.filter(t=>t.type==='expense'&&t.cat===SAVING_CAT).reduce((a,b)=>a+(Number(b.amount)||0),0)
+      });
+    }
+  }else{
+    const a=parseIsoDate(range.start),b=parseIsoDate(range.end);
+    const totalDays=Math.max(1,Math.round((b-a)/86400000)+1);
+    if(totalDays<=10){
+      for(let i=0;i<totalDays;i++){
+        const d=new Date(a.getFullYear(),a.getMonth(),a.getDate()+i);
+        const k=isoFromDate(d);
+        const sub=list.filter(t=>t.date===k);
+        buckets.push({
+          label:`${d.getDate()}/${d.getMonth()+1}`,
+          inc:sub.filter(t=>t.type==='income').reduce((x,y)=>x+(Number(y.amount)||0),0),
+          exp:sub.filter(t=>t.type==='expense').reduce((x,y)=>x+(Number(y.amount)||0),0),
+          sav:sub.filter(t=>t.type==='expense'&&t.cat===SAVING_CAT).reduce((x,y)=>x+(Number(y.amount)||0),0)
+        });
+      }
+    }else{
+      const n=Math.min(6,Math.ceil(totalDays/5));
+      const step=Math.ceil(totalDays/n);
+      for(let i=0;i<n;i++){
+        const d1=new Date(a.getFullYear(),a.getMonth(),a.getDate()+i*step);
+        if(d1>b)break;
+        const d2=new Date(a.getFullYear(),a.getMonth(),a.getDate()+Math.min(totalDays-1,(i+1)*step-1));
+        const k1=isoFromDate(d1),k2=isoFromDate(d2);
+        const sub=list.filter(t=>t.date>=k1&&t.date<=k2);
+        buckets.push({
+          label:`${d1.getDate()}/${d1.getMonth()+1}`,
+          inc:sub.filter(t=>t.type==='income').reduce((x,y)=>x+(Number(y.amount)||0),0),
+          exp:sub.filter(t=>t.type==='expense').reduce((x,y)=>x+(Number(y.amount)||0),0),
+          sav:sub.filter(t=>t.type==='expense'&&t.cat===SAVING_CAT).reduce((x,y)=>x+(Number(y.amount)||0),0)
+        });
+      }
+    }
+  }
+
+  const maxB=Math.max(1,...buckets.map(b=>Math.max(b.inc,b.exp,b.sav)));
+  const pvaRows=[
+    {lbl:'Thu nhập',plan:planInc,act:actInc,color:'#5D9B73',bg:'#E2F1E7'},
+    {lbl:'Chi tiêu (gồm TK)',plan:planExp,act:actExp,color:'#D87D9A',bg:'#FCE7EE'},
+    {lbl:'Tiết kiệm',plan:planSav,act:actSav,color:'#C48FB4',bg:'#F3E6F0'}
+  ];
+  const maxPva=Math.max(1,...pvaRows.flatMap(r=>[r.plan,r.act]));
+
+  const catBreakdown=allExpCats.map((c,i)=>({
+    cat:c,
+    act:list.filter(t=>t.type==='expense'&&t.cat===c).reduce((s,t)=>s+(Number(t.amount)||0),0),
+    plan:Math.round((Number(plans[c])||0)*range.mult),
+    color:CAT_COLORS[i%CAT_COLORS.length]
+  })).filter(x=>x.act>0||x.plan>0).sort((a,b)=>b.act-a.act||b.plan-a.plan);
+
+  return <div className={'grid gap-4 '+(compact?'':'')}>
+    <section className="card grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="serif text-2xl">Tổng kết Tài chính</h2>
+          <p className="text-xs opacity-75 mt-0.5">{range.label}{period!=='month'?' • Dự tính quy đổi theo kỳ':''}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {onGoDashboard&&<button type="button" onClick={onGoDashboard} className="text-xs font-semibold text-[#8F3D58] hover:text-[#6D283F] bg-[#FFF2F6] hover:bg-[#FCE2EA] border border-[#F2CFD9] px-3.5 py-1.5 rounded-full transition cursor-pointer">Xem trên Dashboard →</button>}
+          {onGoFinance&&<button type="button" onClick={onGoFinance} className="text-xs font-semibold text-[#8F3D58] hover:text-[#6D283F] bg-[#FFF2F6] hover:bg-[#FCE2EA] border border-[#F2CFD9] px-3.5 py-1.5 rounded-full transition cursor-pointer">Mở Tài chính →</button>}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex flex-wrap gap-1 bg-white/75 p-1 rounded-full border border-[#f2cfd9] text-xs font-semibold">
+          {[['week','Tuần'],['month','Tháng'],['quarter','Quý'],['year','Năm'],['custom','Từ ngày – Đến ngày']].map(([k,lbl])=>(
+            <button key={k} type="button" onClick={()=>setPeriod(k)}
+              className={'px-3.5 py-1.5 rounded-full transition-all whitespace-nowrap cursor-pointer '+(period===k?'bg-[#D87D9A] text-white shadow-sm':'text-[#4A252B] hover:bg-white')}>
+              {lbl}
+            </button>
+          ))}
+        </div>
+        {period==='custom'&&<div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-[#8F3D58]">Từ</span>
+          <SoftDate value={fromDate} onChange={v=>v&&setFromDate(v)} clearable={false} ariaLabel="Từ ngày" className="px-3 py-1.5 text-xs"/>
+          <span className="font-semibold text-[#8F3D58]">đến</span>
+          <SoftDate value={toDate} onChange={v=>v&&setToDate(v)} clearable={false} ariaLabel="Đến ngày" className="px-3 py-1.5 text-xs"/>
+        </div>}
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl p-3.5 bg-white/75 border border-[#e3efe6]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#2F6842]">Tổng thu</span>
+          <b className="block serif text-xl sm:text-2xl text-[#2F6842] mt-0.5 break-words">{fmtVND(actInc)}</b>
+          {planInc>0&&<span className="text-[11px] opacity-70">Dự tính: {fmtShortK(planInc)}</span>}
+        </div>
+        <div className="rounded-2xl p-3.5 bg-white/75 border border-[#f5d9e2]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#A63D57]">Tổng chi</span>
+          <b className="block serif text-xl sm:text-2xl text-[#A63D57] mt-0.5 break-words">{fmtVND(actExp)}</b>
+          {planExp>0&&<span className="text-[11px] opacity-70">Dự tính: {fmtShortK(planExp)}</span>}
+        </div>
+        <div className="rounded-2xl p-3.5 bg-white/75 border border-[#eadbe8]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7A4B70]">Tiết kiệm</span>
+          <b className="block serif text-xl sm:text-2xl text-[#7A4B70] mt-0.5 break-words">{fmtVND(actSav)}</b>
+          {planSav>0&&<span className="text-[11px] opacity-70">Dự tính: {fmtShortK(planSav)}</span>}
+        </div>
+        <div className="rounded-2xl p-3.5 bg-white/75 border border-[#f2cfd9]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8F3D58]">Còn lại</span>
+          <b className={'block serif text-xl sm:text-2xl mt-0.5 break-words '+(actNet>=0?'text-[#4A252B]':'text-[#B42318]')}>{fmtVND(actNet)}</b>
+          <span className="text-[11px] opacity-70">{list.length} giao dịch</span>
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-5 pt-1">
+        <div className="rounded-2xl p-4 bg-white/65 border border-white grid gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="serif text-lg">Biểu đồ Thu – Chi – Tiết kiệm</h3>
+            <div className="flex gap-3 text-[11px] font-medium">
+              <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-full inline-block" style={{background:'#5D9B73'}}/>Thu</span>
+              <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-full inline-block" style={{background:'#D87D9A'}}/>Chi</span>
+              <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-full inline-block" style={{background:'#C48FB4'}}/>Tiết kiệm</span>
+            </div>
+          </div>
+          {list.length===0?(
+            <p className="text-xs opacity-70 text-center py-10">Chưa có giao dịch trong khoảng thời gian này.</p>
+          ):(
+            <div className="overflow-x-auto pb-1">
+              <div className="flex items-end justify-between gap-1.5 h-44 min-w-[260px] px-1 pt-4 border-b border-[#f0d3dc]">
+                {buckets.map((b,i)=>(
+                  <div key={i} className="flex-1 flex flex-col items-center gap-1 h-full justify-end min-w-[22px]">
+                    <div className="flex items-end gap-[2px] h-full w-full justify-center">
+                      <div title={`Thu: ${fmtVND(b.inc)}`} className="w-2.5 sm:w-3 rounded-t-md transition-all duration-300" style={{height:Math.max(b.inc?4:0,Math.round(b.inc/maxB*100))+'%',background:'#5D9B73'}}/>
+                      <div title={`Chi: ${fmtVND(b.exp)}`} className="w-2.5 sm:w-3 rounded-t-md transition-all duration-300" style={{height:Math.max(b.exp?4:0,Math.round(b.exp/maxB*100))+'%',background:'#D87D9A'}}/>
+                      <div title={`Tiết kiệm: ${fmtVND(b.sav)}`} className="w-2.5 sm:w-3 rounded-t-md transition-all duration-300" style={{height:Math.max(b.sav?4:0,Math.round(b.sav/maxB*100))+'%',background:'#C48FB4'}}/>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-between gap-1.5 min-w-[260px] px-1 mt-1">
+                {buckets.map((b,i)=><span key={i} className="flex-1 text-center text-[10px] opacity-75 min-w-[22px] truncate">{b.label}</span>)}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-2xl p-4 bg-white/65 border border-white grid gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="serif text-lg">So sánh Dự tính – Thực tế</h3>
+            <div className="flex gap-3 text-[11px] font-medium">
+              <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-full inline-block bg-[#EDD4DC]"/>Dự tính</span>
+              <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-full inline-block bg-[#D87D9A]"/>Thực tế</span>
+            </div>
+          </div>
+          <div className="grid gap-3.5">
+            {pvaRows.map(r=>(
+              <div key={r.lbl} className="grid gap-1">
+                <div className="flex justify-between text-xs">
+                  <span className="font-semibold">{r.lbl}</span>
+                  <span className="opacity-80">{fmtShortK(r.act)} / {fmtShortK(r.plan)}</span>
+                </div>
+                <div className="grid gap-1">
+                  <div className="w-full h-2.5 rounded-full bg-white overflow-hidden border border-[#f5dce4]">
+                    <div className="h-full rounded-full transition-all duration-300" style={{width:(r.plan>0?Math.min(100,Math.round(r.plan/maxPva*100)):0)+'%',background:'#E9CCD6'}}/>
+                  </div>
+                  <div className="w-full h-2.5 rounded-full bg-white overflow-hidden border border-[#f5dce4]">
+                    <div className="h-full rounded-full transition-all duration-300" style={{width:(r.act>0?Math.min(100,Math.round(r.act/maxPva*100)):0)+'%',background:r.color}}/>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {catBreakdown.length>0&&<div className="rounded-2xl p-4 bg-white/65 border border-white grid gap-3">
+        <h3 className="serif text-lg">Chi tiết danh mục chi trong kỳ</h3>
+        <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5">
+          {catBreakdown.map(x=>{
+            const pct=x.plan>0?Math.min(100,Math.round(x.act/x.plan*100)):(actExp>0?Math.round(x.act/actExp*100):0);
+            const over=x.plan>0&&x.act>x.plan;
+            return <div key={x.cat} className="grid gap-1">
+              <div className="flex justify-between text-xs gap-2">
+                <span className="font-medium truncate">{x.cat}</span>
+                <span className={'whitespace-nowrap '+(over?'text-[#B42318] font-semibold':'')}>
+                  <b>{fmtShortK(x.act)}</b>{x.plan>0?` / ${fmtShortK(x.plan)}`:''}
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-white overflow-hidden border border-[#f5dce4]">
+                <div className="h-full rounded-full transition-all duration-300" style={{width:pct+'%',background:over?'#B42318':x.color}}/>
+              </div>
+            </div>;
+          })}
+        </div>
+      </div>}
+    </section>
+  </div>;
+}
+
+function FinanceTab({txs,setTxs,plans,setPlans,expCats=EXP_CATS,setExpCats,incCats=INC_CATS,setIncCats,onGoDashboard}){
+  const [budget,setBudget]=useStore('finBudget',5000000);
+  const [savBase,setSavBase]=useStore('finSavBase',0);
+  const [savGoal,setSavGoal]=useStore('finSavGoal',20000000);
+  const [fixed,setFixed]=useStore('finFixed',[]);
+  const [sub,setSub]=useState('ledger'); // ledger | budget | summary
+  const [txType,setTxType]=useState('expense');
+  const [amountK,setAmountK]=useState('');
+  const [cat,setCat]=useState(expCats[0]||SAVING_CAT);
+  const [note,setNote]=useState('');
+  const [date,setDate]=useState(todayIsoStr());
+  const [filterScope,setFilterScope]=useState('month'); // month | all
+  const [budgetDraftK,setBudgetDraftK]=useState(toKStr(budget));
+  const [savBaseDraftK,setSavBaseDraftK]=useState(toKStr(savBase));
+  const [savGoalDraftK,setSavGoalDraftK]=useState(toKStr(savGoal));
+  const [fxName,setFxName]=useState('');
+  const [fxType,setFxType]=useState('expense');
+  const [fxCat,setFxCat]=useState(expCats[2]||expCats[0]||SAVING_CAT);
+  const [fxAmtK,setFxAmtK]=useState('');
+  const [newIncEmoji,setNewIncEmoji]=useState('💰');
+  const [newIncName,setNewIncName]=useState('');
+  const [newExpEmoji,setNewExpEmoji]=useState('🛒');
+  const [newExpName,setNewExpName]=useState('');
+  const [notice,setNotice]=useState('');
+
+  useEffect(()=>{setBudgetDraftK(toKStr(budget));},[budget]);
+  useEffect(()=>{setSavBaseDraftK(toKStr(savBase));},[savBase]);
+  useEffect(()=>{setSavGoalDraftK(toKStr(savGoal));},[savGoal]);
+
+  const flash=msg=>{setNotice(msg);setTimeout(()=>setNotice(m=>m===msg?'':m),2800);};
+  const nowMonth=todayIsoStr().slice(0,7);
+  const [yy,mm]=nowMonth.split('-');
+  const monthLabel=`Tháng ${+mm}/${yy}`;
+
+  const monthTxs=txs.filter(t=>(t.date||'').slice(0,7)===nowMonth);
+  const totalInc=monthTxs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const totalExp=monthTxs.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const remaining=totalInc-totalExp;
+
+  const expNonSaving=expCats.filter(c=>c!==SAVING_CAT);
+  const allIncForSum=Array.from(new Set([...incCats,...monthTxs.filter(t=>t.type==='income'&&t.cat).map(t=>t.cat)]));
+  const allExpForSum=Array.from(new Set([SAVING_CAT,...expCats,...monthTxs.filter(t=>t.type==='expense'&&t.cat).map(t=>t.cat)]));
+  const totalPlanInc=allIncForSum.reduce((s,c)=>s+(Number(plans[c])||0),0);
+  const totalPlanExp=allExpForSum.reduce((s,c)=>s+(Number(plans[c])||0),0);
+  const effectiveLimit=totalPlanExp>0?totalPlanExp:Math.max(0,Number(budget)||0);
+  const ringPct=effectiveLimit>0?Math.min(100,Math.round(totalExp/effectiveLimit*100)):0;
+  const overBudget=effectiveLimit>0&&totalExp>effectiveLimit;
+
+  const savedFromTx=txs.filter(t=>t.type==='expense'&&t.cat===SAVING_CAT).reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const monthSaved=monthTxs.filter(t=>t.type==='expense'&&t.cat===SAVING_CAT).reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const totalSavings=(Number(savBase)||0)+savedFromTx;
+  const goalVal=Math.max(0,Number(savGoal)||0);
+  const savPct=goalVal>0?Math.min(100,Math.round(totalSavings/goalVal*100)):0;
+
+  const switchType=t=>{
+    setTxType(t);
+    setCat(t==='expense'?(expCats[0]||SAVING_CAT):(incCats[0]||'💸 Thu nhập khác'));
+  };
+  const switchFxType=t=>{
+    setFxType(t);
+    setFxCat(t==='expense'?(expCats[2]||expCats[0]||SAVING_CAT):(incCats[0]||'💸 Thu nhập khác'));
+  };
+  useEffect(()=>{
+    const pool=txType==='expense'?expCats:incCats;
+    if(pool.length&&!pool.includes(cat))setCat(pool[0]);
+  },[expCats,incCats,txType]);
+  useEffect(()=>{
+    const pool=fxType==='expense'?expCats:incCats;
+    if(pool.length&&!pool.includes(fxCat))setFxCat(pool[0]);
+  },[expCats,incCats,fxType]);
+  const addCategory=(kind,e)=>{
+    e.preventDefault();
+    const rawName=(kind==='income'?newIncName:newExpName).trim();
+    const emoji=(kind==='income'?newIncEmoji:newExpEmoji).trim()||(kind==='income'?'💰':'✨');
+    if(!rawName){flash('Vui lòng nhập tên danh mục.');return;}
+    const full=`${emoji} ${rawName}`;
+    const list=kind==='income'?incCats:expCats;
+    if(list.some(x=>x.toLowerCase()===full.toLowerCase())){flash('Danh mục này đã có rồi.');return;}
+    if(kind==='income'){
+      setIncCats(prev=>[...prev,full]);
+      setNewIncName('');
+    }else{
+      setExpCats(prev=>[...prev,full]);
+      setNewExpName('');
+    }
+    flash(`Đã thêm danh mục "${full}".`);
+  };
+  const removeCategory=(kind,c)=>{
+    if(c===SAVING_CAT){flash('Không thể xóa danh mục Tiết kiệm vì đang liên kết với Quỹ dự phòng.');return;}
+    if(kind==='income'){
+      if(incCats.length<=1){flash('Cần giữ lại ít nhất 1 danh mục thu nhập.');return;}
+      setIncCats(prev=>prev.filter(x=>x!==c));
+    }else{
+      if(expCats.length<=2){flash('Cần giữ lại ít nhất 1 danh mục chi tiêu khác ngoài Tiết kiệm.');return;}
+      setExpCats(prev=>prev.filter(x=>x!==c));
+    }
+    flash(`Đã xóa danh mục "${c}". Các giao dịch cũ vẫn được giữ trong Tổng kết.`);
+  };
+
+  const addTx=e=>{
+    e.preventDefault();
+    const num=parseFinK(amountK);
+    if(!num){flash('Vui lòng nhập số tiền lớn hơn 0 (ví dụ: 50 = 50.000đ).');return;}
+    const rec={id:uid(),type:txType,amount:num,cat,note:note.trim(),date:date||todayIsoStr()};
+    setTxs(prev=>[rec,...prev]);
+    setAmountK('');setNote('');
+    if(txType==='expense'&&cat===SAVING_CAT){
+      flash(`Đã ghi chi & cộng ${fmtVND(num)} vào Quỹ tiết kiệm!`);
+    }else{
+      flash(txType==='income'?`Đã thêm khoản thu ${fmtVND(num)}.`:`Đã thêm khoản chi ${fmtVND(num)}.`);
+    }
+  };
+
+  const delTx=id=>{
+    const hit=txs.find(t=>t.id===id);
+    setTxs(prev=>prev.filter(t=>t.id!==id));
+    if(hit)flash('Đã xóa giao dịch.');
+  };
+
+  const addFixed=e=>{
+    e.preventDefault();
+    const nm=fxName.trim(),num=parseFinK(fxAmtK);
+    if(!nm||!num){flash('Vui lòng nhập tên và số tiền cho khoản cố định.');return;}
+    setFixed(prev=>[...prev,{id:uid(),name:nm,type:fxType,cat:fxCat,amount:num}]);
+    setFxName('');setFxAmtK('');
+    flash(`Đã thêm khoản cố định "${nm}".`);
+  };
+
+  const isFixedApplied=f=>monthTxs.some(t=>t.fixedId===f.id);
+  const applyOneFixed=f=>{
+    if(isFixedApplied(f)){flash(`"${f.name}" đã được ghi trong ${monthLabel}.`);return;}
+    const rec={id:uid(),fixedId:f.id,type:f.type,amount:f.amount,cat:f.cat,note:`[Cố định] ${f.name}`,date:todayIsoStr()};
+    setTxs(prev=>[rec,...prev]);
+    flash(`Đã ghi "${f.name}" (${fmtVND(f.amount)}) vào ${monthLabel}.`);
+  };
+  const applyAllFixed=()=>{
+    const pending=fixed.filter(f=>!isFixedApplied(f));
+    if(!pending.length){flash(`Tất cả khoản cố định đã được ghi trong ${monthLabel}.`);return;}
+    const recs=pending.map(f=>({id:uid(),fixedId:f.id,type:f.type,amount:f.amount,cat:f.cat,note:`[Cố định] ${f.name}`,date:todayIsoStr()}));
+    setTxs(prev=>[...recs,...prev]);
+    flash(`Đã ghi ${pending.length} khoản cố định cho ${monthLabel}!`);
+  };
+
+  const saveBudget=e=>{
+    e.preventDefault();
+    setBudget(parseFinK(budgetDraftK));
+    flash('Đã cập nhật hạn mức chi tiêu tháng.');
+  };
+
+  const saveFundSettings=e=>{
+    e.preventDefault();
+    setSavBase(parseFinK(savBaseDraftK));
+    setSavGoal(parseFinK(savGoalDraftK));
+    flash('Đã lưu cài đặt Quỹ tiết kiệm.');
+  };
+
+  const setPlanCat=(c,raw)=>{
+    const v=parseFinK(raw);
+    setPlans(prev=>({...prev,[c]:v}));
+  };
+
+  const shownTxs=(filterScope==='month'?monthTxs:txs).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const pendingFixedCount=fixed.filter(f=>!isFixedApplied(f)).length;
+
+  const actualByCat=c=>monthTxs.filter(t=>t.cat===c).reduce((s,t)=>s+(Number(t.amount)||0),0);
+
+  const renderPlanRow=(c,kind)=>{
+    const act=monthTxs.filter(t=>t.cat===c&&(kind==='income'?t.type==='income':t.type==='expense')).reduce((s,t)=>s+(Number(t.amount)||0),0);
+    const pl=Number(plans[c])||0;
+    const diff=kind==='income'?(act-pl):(kind==='saving'?(act-pl):(pl-act));
+    const pct=pl>0?Math.min(100,Math.round(act/pl*100)):(act>0?100:0);
+    const barColor=kind==='income'?'#5D9B73':kind==='saving'?'#C48FB4':(pl>0&&act>pl?'#B42318':'#D87D9A');
+    return <div key={c} className="rounded-2xl p-3 bg-white/75 border border-white grid gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+        <span className="sm:col-span-4 font-semibold text-sm truncate">{c}</span>
+        <div className="sm:col-span-3">
+          <KInput compact value={toKStr(pl)} onChange={val=>setPlanCat(c,val)} ariaLabel={`Dự tính ${c}`} placeholder="Dự tính"/>
+        </div>
+        <div className="sm:col-span-3 text-xs sm:text-right">
+          <span className="opacity-65">Thực tế: </span><b className="text-[#4A252B]">{fmtVND(act)}</b>
+        </div>
+        <div className="sm:col-span-2 flex items-center sm:justify-end gap-1.5">
+          <span className={'text-xs font-semibold '+(pl===0?'opacity-50':diff>=0?'text-[#2F6842]':'text-[#B42318]')}>
+            {pl===0?'—':(diff>=0?`+${fmtShortK(diff)}`:`-${fmtShortK(Math.abs(diff))}`)}
+          </span>
+          {kind!=='saving'&&<button type="button" aria-label={`Xóa danh mục ${c}`} title="Xóa danh mục"
+            onClick={()=>removeCategory(kind,c)}
+            className="p-1 rounded-full text-[#A06B7A] hover:text-[#B42318] hover:bg-[#FFF0F5] transition cursor-pointer">
+            <X size={13}/>
+          </button>}
+        </div>
+      </div>
+      <div className="w-full h-2 bg-white rounded-full overflow-hidden border border-[#f5dce4]">
+        <div className="h-full rounded-full transition-all duration-300" style={{width:pct+'%',background:barColor}}/>
+      </div>
+    </div>;
+  };
+
+  return <div className="grid gap-5">
+    <header className="rounded-[32px] p-6 sm:p-8 hero-soft relative overflow-hidden">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[.14em] text-[#8F3D58]">{monthLabel}</p>
+          <h1 className="serif text-4xl sm:text-5xl mt-1">Tài chính</h1>
+          <p className="serif italic mt-1 opacity-85">Nhập gọn theo nghìn đồng (vd: 50 = 50.000đ) • theo dõi dự tính & thực tế</p>
+        </div>
+        <div className="nav-glass p-1.5 inline-flex flex-wrap gap-1.5" role="tablist" aria-label="Chế độ xem Tài chính">
+          {[['ledger','Thu / Chi'],['budget','Ngân sách & Quỹ'],['summary','Tổng kết']].map(([k,lbl])=>(
+            <button key={k} type="button" role="tab" aria-selected={sub===k} onClick={()=>setSub(k)}
+              className={'px-4 py-2 rounded-full text-sm font-semibold transition-all whitespace-nowrap cursor-pointer '+(sub===k?'bg-[#D87D9A] text-white shadow-sm':'text-[#4A252B] hover:bg-white/60')}>
+              {lbl}
+            </button>
+          ))}
+        </div>
+      </div>
+    </header>
+
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <section className="card !p-5 flex flex-col gap-1">
+        <span className="text-xs font-semibold uppercase tracking-wider text-[#2F6842]">Tổng thu • {monthLabel}</span>
+        <b className="serif text-3xl text-[#2F6842] break-words">{fmtVND(totalInc)}</b>
+        <span className="text-xs opacity-70">{monthTxs.filter(t=>t.type==='income').length} khoản thu{totalPlanInc>0?` • Dự tính ${fmtShortK(totalPlanInc)}`:''}</span>
+      </section>
+      <section className="card !p-5 flex flex-col gap-1">
+        <span className="text-xs font-semibold uppercase tracking-wider text-[#A63D57]">Tổng chi • {monthLabel}</span>
+        <b className="serif text-3xl text-[#A63D57] break-words">{fmtVND(totalExp)}</b>
+        <span className="text-xs opacity-70">{monthTxs.filter(t=>t.type==='expense').length} khoản chi{totalPlanExp>0?` • Dự tính ${fmtShortK(totalPlanExp)}`:''}</span>
+      </section>
+      <section className="card !p-5 flex flex-col gap-1">
+        <span className="text-xs font-semibold uppercase tracking-wider text-[#8F3D58]">Còn lại • {monthLabel}</span>
+        <b className={'serif text-3xl break-words '+(remaining>=0?'text-[#4A252B]':'text-[#B42318]')}>{fmtVND(remaining)}</b>
+        <span className="text-xs opacity-70">{remaining>=0?'Số dư khả dụng tháng này':'Đang chi vượt tổng thu'}</span>
+      </section>
+    </div>
+
+    {notice&&<div role="status" className="rounded-full bg-[#FFF2F6] border border-[#F3C6D4] text-[#6D283F] text-sm font-medium px-4 py-2 text-center shadow-sm">{notice}</div>}
+
+    {sub==='ledger'?(
+      <div className="grid gap-5">
+        <div className="grid lg:grid-cols-5 gap-5 items-start">
+          <section className="card lg:col-span-2">
+            <h2 className="serif text-2xl mb-3">Ghi chép nhanh</h2>
+            <div className="grid grid-cols-2 gap-1.5 bg-white/70 p-1 rounded-full border border-[#f2cfd9] mb-4">
+              <button type="button" onClick={()=>switchType('expense')}
+                className={'py-2 rounded-full text-sm font-semibold transition-all cursor-pointer '+(txType==='expense'?'bg-[#D87D9A] text-white shadow-sm':'text-[#4A252B] hover:bg-white')}>
+                Chi tiêu
+              </button>
+              <button type="button" onClick={()=>switchType('income')}
+                className={'py-2 rounded-full text-sm font-semibold transition-all cursor-pointer '+(txType==='income'?'bg-[#5D9B73] text-white shadow-sm':'text-[#4A252B] hover:bg-white')}>
+                Thu nhập
+              </button>
+            </div>
+            <form onSubmit={addTx} className="grid gap-3">
+              <div className="grid gap-1 text-xs font-semibold text-[#6D3B46]">
+                <span>Số tiền (nhập gọn, vd: 50 = 50.000đ)</span>
+                <KInput value={amountK} onChange={setAmountK} placeholder="50" ariaLabel="Số tiền (nghìn đồng)"/>
+              </div>
+              <div className="grid gap-1 text-xs font-semibold text-[#6D3B46]">
+                <span>Danh mục</span>
+                <SoftSelect value={cat} onChange={setCat} ariaLabel="Danh mục"
+                  className="w-full px-4 py-2 text-sm font-medium"
+                  options={(txType==='expense'?expCats:incCats).map(c=>({value:c,label:c}))}/>
+              </div>
+              {txType==='expense'&&cat===SAVING_CAT&&<p className="text-xs text-[#8F3D58] bg-[#FFF2F6] border border-[#F3D2DC] rounded-2xl px-3 py-2">Khoản chi này sẽ tự động được cộng thêm vào <b>Quỹ tiết kiệm / Dự phòng</b>.</p>}
+              <label className="grid gap-1 text-xs font-semibold text-[#6D3B46]">
+                Ghi chú
+                <input className="inp w-full" type="text" placeholder="Ví dụ: Trà sữa, tiền nhà, lương tháng..." value={note} onChange={e=>setNote(e.target.value)}/>
+              </label>
+              <div className="grid gap-1 text-xs font-semibold text-[#6D3B46]">
+                <span>Ngày</span>
+                <SoftDate value={date} onChange={v=>setDate(v||todayIsoStr())} clearable={false} ariaLabel="Ngày giao dịch" className="w-full px-4 py-2 text-sm"/>
+              </div>
+              <button type="submit" className="btn justify-center mt-1 !py-2.5 cursor-pointer"><Plus size={18}/>Lưu giao dịch</button>
+            </form>
+          </section>
+
+          <section className="card lg:col-span-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="serif text-2xl">Lịch sử giao dịch ({shownTxs.length})</h2>
+              <div className="inline-flex gap-1 bg-white/70 p-1 rounded-full border border-[#f2cfd9] text-xs font-semibold">
+                <button type="button" onClick={()=>setFilterScope('month')} className={'px-3 py-1 rounded-full transition-all cursor-pointer '+(filterScope==='month'?'bg-[#D87D9A] text-white':'hover:bg-white')}>Tháng này</button>
+                <button type="button" onClick={()=>setFilterScope('all')} className={'px-3 py-1 rounded-full transition-all cursor-pointer '+(filterScope==='all'?'bg-[#D87D9A] text-white':'hover:bg-white')}>Tất cả</button>
+              </div>
+            </div>
+            {!shownTxs.length?(
+              <div className="text-center py-12 px-4 rounded-2xl bg-white/50 border border-white">
+                <p className="serif italic text-lg text-[#8F3D58]">Chưa có giao dịch nào</p>
+                <p className="text-sm opacity-75 mt-1">Thêm khoản thu hoặc chi đầu tiên ở khung bên trái nhé.</p>
+              </div>
+            ):(
+              <ul className="divide-y divide-white max-h-[28rem] overflow-auto pr-1">
+                {shownTxs.map(t=>(
+                  <li key={t.id} className="flex items-center gap-3 py-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="font-semibold text-sm">{t.cat}</span>
+                        <span className="text-xs opacity-60">{fmtDateVN(t.date)}</span>
+                      </div>
+                      {t.note&&<p className="text-xs opacity-80 break-words mt-0.5">{t.note}</p>}
+                    </div>
+                    <b className={'text-sm sm:text-base whitespace-nowrap '+(t.type==='income'?'text-[#2F6842]':'text-[#A63D57]')}>
+                      {t.type==='income'?'+':'-'}{fmtVND(t.amount)}
+                    </b>
+                    <button type="button" aria-label="Xóa giao dịch" title="Xóa" onClick={()=>delTx(t.id)}
+                      className="p-1.5 rounded-full hover:bg-white/90 text-[#8F3D58] transition-colors cursor-pointer">
+                      <X size={16}/>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <section className="card grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="serif text-2xl">Khoản cố định hàng tháng</h2>
+              <p className="text-xs opacity-75 mt-0.5">Lưu sẵn các khoản lặp lại (tiền nhà, mạng, lương, tiết kiệm...) để ghi nhanh mỗi tháng.</p>
+            </div>
+            {fixed.length>0&&<button type="button" onClick={applyAllFixed} className="btn cursor-pointer">
+              <Plus size={16}/>{pendingFixedCount>0?`Áp dụng ${pendingFixedCount} khoản chưa ghi`:`Đã ghi đủ ${monthLabel}`}
+            </button>}
+          </div>
+          <form onSubmit={addFixed} className="grid sm:grid-cols-12 gap-2.5 items-end bg-white/60 p-3.5 rounded-2xl border border-white">
+            <label className="sm:col-span-3 grid gap-1 text-xs font-semibold text-[#6D3B46]">
+              Tên khoản cố định
+              <input className="inp w-full" placeholder="Vd: Tiền nhà, Internet..." value={fxName} onChange={e=>setFxName(e.target.value)}/>
+            </label>
+            <div className="sm:col-span-2 grid gap-1 text-xs font-semibold text-[#6D3B46]">
+              <span>Loại</span>
+              <SoftSelect value={fxType} onChange={switchFxType} ariaLabel="Loại khoản cố định" className="w-full px-3 py-2 text-xs font-medium"
+                options={[{value:'expense',label:'Chi tiêu'},{value:'income',label:'Thu nhập'}]}/>
+            </div>
+            <div className="sm:col-span-3 grid gap-1 text-xs font-semibold text-[#6D3B46]">
+              <span>Danh mục</span>
+              <SoftSelect value={fxCat} onChange={setFxCat} ariaLabel="Danh mục khoản cố định" className="w-full px-3 py-2 text-xs font-medium"
+                options={(fxType==='expense'?expCats:incCats).map(c=>({value:c,label:c}))}/>
+            </div>
+            <div className="sm:col-span-2 grid gap-1 text-xs font-semibold text-[#6D3B46]">
+              <span>Số tiền</span>
+              <KInput compact value={fxAmtK} onChange={setFxAmtK} placeholder="500" ariaLabel="Số tiền cố định"/>
+            </div>
+            <button type="submit" className="btn justify-center sm:col-span-2 !py-2 cursor-pointer"><Plus size={16}/>Thêm</button>
+          </form>
+          {fixed.length>0&&<div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {fixed.map(f=>{
+              const applied=isFixedApplied(f);
+              return <div key={f.id} className="flex items-center gap-2.5 bg-white/80 rounded-2xl p-3 border border-white">
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-sm truncate">{f.name}</div>
+                  <div className="text-xs opacity-70 truncate">{f.cat} • <b className={f.type==='income'?'text-[#2F6842]':'text-[#A63D57]'}>{f.type==='income'?'+':'-'}{fmtShortK(f.amount)}</b></div>
+                </div>
+                <button type="button" onClick={()=>applyOneFixed(f)} disabled={applied}
+                  className={'px-2.5 py-1 rounded-full text-[11px] font-semibold transition whitespace-nowrap '+(applied?'bg-[#E2F1E7] text-[#2F6842]':'bg-[#FFF2F6] text-[#8F3D58] hover:bg-[#FCE2EA] border border-[#F2CFD9] cursor-pointer')}>
+                  {applied?'Đã ghi':'+ Ghi'}
+                </button>
+                <button type="button" aria-label="Xóa khoản cố định" onClick={()=>setFixed(prev=>prev.filter(x=>x.id!==f.id))} className="p-1 text-[#8F3D58] hover:bg-white rounded-full cursor-pointer">
+                  <X size={14}/>
+                </button>
+              </div>;
+            })}
+          </div>}
+        </section>
+      </div>
+    ):sub==='budget'?(
+      <div className="grid gap-5">
+        <div className="grid lg:grid-cols-2 gap-5 items-start">
+          <section className="card grid gap-4">
+            <div className="text-center">
+              <h2 className="serif text-2xl mb-1">Hạn mức chi tiêu tháng</h2>
+              <p className="text-xs opacity-75 mb-4">{monthLabel}{totalPlanExp>0?' • Tự tính từ tổng Dự tính chi':' • Theo hạn mức thủ công'}</p>
+              <Ring pct={ringPct} sub={overBudget?'vượt hạn mức':'đã chi'}/>
+              <p className={'text-sm font-semibold mt-3 '+(overBudget?'text-[#B42318]':'text-[#4A252B]')}>
+                {fmtVND(totalExp)} / {effectiveLimit>0?fmtVND(effectiveLimit):'Chưa đặt hạn mức'}
+              </p>
+              <p className="text-xs opacity-75 mt-0.5">
+                {effectiveLimit===0?'Nhập dự tính từng danh mục hoặc hạn mức bên dưới.':overBudget?`Đang vượt ${fmtVND(totalExp-effectiveLimit)}`:`Còn lại ${fmtVND(effectiveLimit-totalExp)}`}
+              </p>
+            </div>
+            <form onSubmit={saveBudget} className="grid sm:grid-cols-3 gap-2 items-center pt-2 border-t border-white">
+              <div className="sm:col-span-2"><KInput value={budgetDraftK} onChange={setBudgetDraftK} ariaLabel="Hạn mức chi tiêu tháng" placeholder="5000"/></div>
+              <button type="submit" className="btn justify-center whitespace-nowrap cursor-pointer">Cập nhật</button>
+            </form>
+          </section>
+
+          <section className="card grid gap-4">
+            <div>
+              <h2 className="serif text-2xl">Quỹ tiết kiệm / Dự phòng</h2>
+              <p className="text-xs opacity-75 mt-0.5">Tự động cộng thêm mỗi khi ghi khoản chi thuộc danh mục <b>{SAVING_CAT}</b>.</p>
+            </div>
+            <div className="rounded-3xl p-5 bg-white/65 border border-white grid gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#8F3D58]">Tổng quỹ hiện có</span>
+              <b className="serif text-4xl text-[#4A252B] break-words">{fmtVND(totalSavings)}</b>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs opacity-80">
+                <span>Tháng này trích: <b>+{fmtVND(monthSaved)}</b></span>
+                <span>Từ ghi chép: <b>{fmtVND(savedFromTx)}</b></span>
+              </div>
+              <div className="w-full h-3 bg-white rounded-full overflow-hidden mt-2 border border-[#f5dce4]">
+                <div className="h-full bg-[#C48FB4] transition-all duration-300" style={{width:savPct+'%'}}/>
+              </div>
+              <div className="flex justify-between text-xs opacity-75">
+                <span>Đạt {savPct}%</span>
+                <span>Mục tiêu: {fmtVND(goalVal)}</span>
+              </div>
+            </div>
+            <form onSubmit={saveFundSettings} className="grid sm:grid-cols-2 gap-3 pt-1">
+              <div className="grid gap-1 text-xs font-semibold text-[#6D3B46]">
+                <span>Số dư ban đầu (k)</span>
+                <KInput value={savBaseDraftK} onChange={setSavBaseDraftK} placeholder="0" ariaLabel="Số dư ban đầu"/>
+              </div>
+              <div className="grid gap-1 text-xs font-semibold text-[#6D3B46]">
+                <span>Mục tiêu quỹ (k)</span>
+                <KInput value={savGoalDraftK} onChange={setSavGoalDraftK} placeholder="20000" ariaLabel="Mục tiêu quỹ"/>
+              </div>
+              <button type="submit" className="btn justify-center sm:col-span-2 cursor-pointer">Lưu cài đặt quỹ</button>
+            </form>
+          </section>
+        </div>
+
+        <section className="card grid gap-5">
+          <div>
+            <h2 className="serif text-2xl">Dự tính – Thực tế ({monthLabel})</h2>
+            <p className="text-xs opacity-75 mt-0.5">Nhập số tiền dự tính theo <b>nghìn đồng</b> (vd: 1500 = 1.500.000đ) cho từng danh mục để tự động đối chiếu.</p>
+          </div>
+          <div className="grid gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="serif text-lg text-[#2F6842]">Thu nhập</h3>
+              <span className="text-xs opacity-80">Dự tính: <b>{fmtVND(totalPlanInc)}</b> • Thực tế: <b>{fmtVND(totalInc)}</b></span>
+            </div>
+            {incCats.map(c=>renderPlanRow(c,'income'))}
+            <form onSubmit={e=>addCategory('income',e)} className="flex flex-wrap items-center gap-2 pt-1">
+              <SoftSelect value={newIncEmoji} onChange={setNewIncEmoji} ariaLabel="Biểu tượng danh mục thu nhập"
+                className="px-3 py-1.5 text-sm"
+                options={['💰','💼','📖','🎁','💸','📈','🏦','🌸','✨'].map(em=>({value:em,label:em}))}/>
+              <input className="inp flex-1 min-w-[160px] !py-1.5 text-xs sm:text-sm" placeholder="Thêm danh mục thu nhập mới..." value={newIncName} onChange={e=>setNewIncName(e.target.value)}/>
+              <button type="submit" className="btn !py-1.5 !px-3.5 text-xs cursor-pointer"><Plus size={14}/>Thêm</button>
+            </form>
+          </div>
+          <div className="grid gap-2.5 pt-2 border-t border-white">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="serif text-lg text-[#7A4B70]">Tiết kiệm</h3>
+              <span className="text-xs opacity-80">Dự tính: <b>{fmtVND(Number(plans[SAVING_CAT])||0)}</b> • Thực tế: <b>{fmtVND(monthSaved)}</b></span>
+            </div>
+            {renderPlanRow(SAVING_CAT,'saving')}
+          </div>
+          <div className="grid gap-2.5 pt-2 border-t border-white">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="serif text-lg text-[#A63D57]">Chi tiêu</h3>
+              <span className="text-xs opacity-80">Tổng dự tính (gồm TK): <b>{fmtVND(totalPlanExp)}</b> • Thực tế: <b>{fmtVND(totalExp)}</b></span>
+            </div>
+            {expNonSaving.map(c=>renderPlanRow(c,'expense'))}
+            <form onSubmit={e=>addCategory('expense',e)} className="flex flex-wrap items-center gap-2 pt-1">
+              <SoftSelect value={newExpEmoji} onChange={setNewExpEmoji} ariaLabel="Biểu tượng danh mục chi tiêu"
+                className="px-3 py-1.5 text-sm"
+                options={['🛒','🍜','☕','🚗','🏠','🛍️','📚','💊','🎀','🧴','🐶','✈️','✨'].map(em=>({value:em,label:em}))}/>
+              <input className="inp flex-1 min-w-[160px] !py-1.5 text-xs sm:text-sm" placeholder="Thêm danh mục chi tiêu mới..." value={newExpName} onChange={e=>setNewExpName(e.target.value)}/>
+              <button type="submit" className="btn !py-1.5 !px-3.5 text-xs cursor-pointer"><Plus size={14}/>Thêm</button>
+            </form>
+          </div>
+        </section>
+      </div>
+    ):(
+      <FinanceSummary txs={txs} plans={plans} expCats={expCats} incCats={incCats} onGoDashboard={onGoDashboard}/>
+    )}
+  </div>;
+}
+
 function Root(){const [v,setV]=useState(0);return <App key={v} reload={()=>setV(v+1)}/>}
 
-const TABS=[['Home',Home],['Vision',Image],['Goals',Target],['Action',CheckSquare],['Habits',Flower2],['Dashboard',BarChart3]];
+const TABS=[['Home',Home],['Vision',Image],['Finance',Wallet],['Action',CheckSquare],['Habits',Flower2],['Dashboard',BarChart3]];
 function App({reload}){
   const [tab,setTab]=useStore('tab','Home');
+  const [visionSub,setVisionSub]=useStore('visionSub','board');
+  useEffect(()=>{if(tab==='Goals'){setVisionSub('goals');setTab('Vision');}},[tab]);
   const [showIntro,setShowIntro]=useState(true);
   const [animateTab,setAnimateTab]=useState(false);
   const goTab=n=>{if(n===tab)return;setAnimateTab(true);setTab(n);try{window.scrollTo({top:0,behavior:'smooth'})}catch{}};
@@ -2177,6 +2998,10 @@ function App({reload}){
   },[tasks.length]);
   const [timer,setTimer]=useStore('timer',{end:null,left:FULL});
   const [forest,setForest]=useStore('forest',[]);
+  const [finTx,setFinTx]=useStore('finTx',[]);
+  const [finPlans,setFinPlans]=useStore('finPlans',{});
+  const [finExpCats,setFinExpCats]=useStore('finExpCats',EXP_CATS);
+  const [finIncCats,setFinIncCats]=useStore('finIncCats',INC_CATS);
   const music=useMusicPlayer();
   useEffect(()=>{if(!timer.end)return;let was;const i=setInterval(()=>{if(Date.now()<timer.end){
       if(timer.v===2){const b=onBreak(totalOf(timer.min)-Math.ceil((timer.end-Date.now())/1000));if(was!==undefined&&b!==was)chime(b?[880,660,520]:[520,660,880]);was=b}return}
@@ -2189,8 +3014,7 @@ function App({reload}){
     <p id="warn" role="alert" className="text-sm font-semibold"></p>
     <div key={tab} ref={el=>{if(el&&animateTab)el.querySelectorAll("header,section.card,article.card").forEach((n,i)=>n.style.setProperty("--rise-d",Math.min(i,8)*80+"ms"))}} className={animateTab?"tab-rise":""}>
     {tab==='Home'?<HomeTab {...{goals,actions,setActions,timer,setTimer,music}} onGoAction={()=>goTab('Action')}/>
-    :tab==='Vision'?<VisionTab {...{goals,setGoals,areas,setAreas}}/>
-    :tab==='Habits'?<HabitsTab/>:tab==='Dashboard'?<Dashboard {...{forest,setForest}} areas={areas} onGoGoals={()=>goTab('Goals')}/>:tab==='Goals'?<GoalsTab list={big} setList={setBig} areas={areas} doneIds={new Set(goals.flat().filter(x=>x.done).map(x=>x.id))}
+    :tab==='Vision'?<VisionTab {...{goals,setGoals,areas,setAreas}} sub={visionSub} setSub={setVisionSub} goalsContent={<GoalsTab list={big} setList={setBig} areas={areas} doneIds={new Set(goals.flat().filter(x=>x.done).map(x=>x.id))}
       onDeleteGoal={g=>{
         setBig(l=>l.filter(x=>x.id!==g.id));
         if(g.vid)setGoals(gs=>gs.map(col=>col.filter(x=>x.id!==g.vid)));
@@ -2221,7 +3045,9 @@ function App({reload}){
             return next;
           });
         }
-      }}/>:tab==='Action'?<ActionTab big={big} music={music} rows={actions} setRows={setActions}/>
+      }}/>}/>
+    :tab==='Finance'?<FinanceTab txs={finTx} setTxs={setFinTx} plans={finPlans} setPlans={setFinPlans} expCats={finExpCats} setExpCats={setFinExpCats} incCats={finIncCats} setIncCats={setFinIncCats} onGoDashboard={()=>goTab('Dashboard')}/>
+    :tab==='Habits'?<HabitsTab/>:tab==='Dashboard'?<Dashboard {...{forest,setForest,finTx,finPlans,finExpCats,finIncCats}} areas={areas} onGoGoals={()=>{setVisionSub('goals');goTab('Vision');}} onGoFinance={()=>goTab('Finance')}/>:tab==='Action'?<ActionTab big={big} music={music} rows={actions} setRows={setActions}/>
     :<div className="card text-center !py-20"><Flower2 className="mx-auto text-[#FBBF24]" size={48}/><h2 className="serif text-3xl mt-3">{tab}</h2><p>Đang cập nhật</p></div>}
     </div>
   </div></>;
